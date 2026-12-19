@@ -1,5 +1,6 @@
 import {
   AdasInput,
+  AdminBackupPayload,
   CarModel,
   CarVariant,
   CoreKey,
@@ -10,19 +11,317 @@ import {
   LightingInput,
   MustHaveKey,
   Powertrain,
+  PriceBracket,
   ReliabilityTrace,
   RubricBreakdown,
+  RubricTierConfig,
   ScoredCarSummary,
   ScoredVariant,
+  SubCategoryKey,
   SubCategoryScoreDetail,
   TailgateInput,
   Transmission,
   TransmissionTrace,
+  VariantOverride,
   VfmTrendRegression,
   WeightConfig,
   WeightPreset,
   WheelsInput,
 } from '../types/car';
+
+export const DEFAULT_RUBRIC_TIERS: RubricTierConfig = {
+  transmission: {
+    evHybrid: 10,
+    tc: 9.7,
+    cvt: 28 / 3,
+    wetDct: 25 / 3,
+    dryDct: 7.3,
+    amt: 5,
+    imt: 1.6,
+    mt: 0,
+  },
+  infotainment: {
+    screen12: 4.5,
+    screen10: 3.5,
+    screen8_9: 3.0,
+    screenUnder8: 1.5,
+    screenNone: 0,
+    laggyPenalty: -1.0,
+    connWireless: 1.0,
+    connWired: 0.5,
+    connBluetooth: 0,
+    cluster10Nav: 2.0,
+    cluster7Digital: 1.5,
+    clusterSemiDigital: 0.75,
+    clusterAnalogue: 0.25,
+    audioBranded8Sub: 2.5,
+    audioBranded6_8: 2.0,
+    audioStandard6: 1.25,
+    audioStandard4: 0.75,
+  },
+  wheels: {
+    size18: 10.0,
+    size17: 9.0,
+    size16: 7.0,
+    size15: 6.0,
+    rimAlloy: 0,
+    rimStyledSteel: -2.5,
+    rimStandardSteel: -3.0,
+    spareFull: 0,
+    spareSpaceSaver: -0.5,
+    spareNoneKit: -1.5,
+    floor: 1.0,
+  },
+  lighting: {
+    headBiLed: 7.5,
+    headSingleLed: 6.0,
+    headHalogenProj: 4.0,
+    headHalogenRef: 2.0,
+    drlLed: 1.0,
+    drlNone: 0,
+    tailConnectedLed: 1.5,
+    tailLed: 1.0,
+    tailHalogen: 0,
+  },
+  adas: {
+    l2RadarStopGo: 10,
+    l2CamOrNoStopGo: 8,
+    l1Basic: 5,
+    none: 0,
+  },
+  electricTailgate: {
+    poweredGesture: 10,
+    poweredButton: 8,
+    manual: 0,
+  },
+  camera360: {
+    surround: 10,
+    reverseGuidance: 5,
+    reverseOnly: 5 / 3,
+    none: 0,
+  },
+  autoFoldingOrvm: {
+    auto: 10,
+    electric: 100 / 12,
+    none: 0,
+  },
+  armrest: {
+    frontRear: 10,
+    frontOnly: 80 / 12,
+    none: 0,
+  },
+  epbAutoHold: {
+    both: 10,
+    epbOnly: 6.5,
+    none: 0,
+  },
+  fogLights: {
+    frontRear: 10,
+    frontOnly: 6.5,
+    none: 0,
+  },
+  panoramicSunroof: {
+    panoramic: 10,
+    standard: 5,
+    none: 0,
+  },
+  paddleShifter: {
+    both: 10,
+    single: 6.25,
+    none: 0,
+  },
+  typeCWirelessCharger: {
+    both: 10,
+    partial: 5,
+    none: 0,
+  },
+  electricSeatMemory: {
+    memory: 10,
+    electricOnly: 7,
+    none: 0,
+  },
+  oneTouchWindows: {
+    all: 10,
+    driver: 4,
+    none: 0,
+  },
+  partialDisplay: {
+    autoAcToggle: 8,
+    autoAcManual: 2,
+    hillStartOnly: 8,
+    tpmsIndirect: 8,
+    corneringFogAssist: 8,
+    driveModesStandard: 8,
+    driveModesBasic: 5,
+    ventilatedPartial: 8,
+    leatheretteSemi: 5,
+    ambientMulti: 9,
+    ambientSingle: 8,
+    ambientBasic: 5,
+  },
+};
+
+export function createDefaultRubricTiers(): RubricTierConfig {
+  return JSON.parse(JSON.stringify(DEFAULT_RUBRIC_TIERS)) as RubricTierConfig;
+}
+
+export function isRubricGroupModified<K extends keyof RubricTierConfig>(
+  tiers: RubricTierConfig,
+  group: K
+): boolean {
+  const a = tiers[group] as Record<string, number>;
+  const b = DEFAULT_RUBRIC_TIERS[group] as Record<string, number>;
+  return Object.keys(b).some((k) => Math.abs((a[k] ?? 0) - (b[k] ?? 0)) > 1e-6);
+}
+
+export function countModifiedRubricTiers(tiers: RubricTierConfig): number {
+  let count = 0;
+  (Object.keys(DEFAULT_RUBRIC_TIERS) as (keyof RubricTierConfig)[]).forEach((group) => {
+    const a = tiers[group] as Record<string, number>;
+    const b = DEFAULT_RUBRIC_TIERS[group] as Record<string, number>;
+    Object.keys(b).forEach((k) => {
+      if (Math.abs((a[k] ?? 0) - (b[k] ?? 0)) > 1e-6) count += 1;
+    });
+  });
+  return count;
+}
+
+export function priceToBracket(priceLakhs: number): PriceBracket {
+  if (priceLakhs < 7) return 'Under 7L';
+  if (priceLakhs < 8) return '7-8L';
+  if (priceLakhs < 9) return '8-9L';
+  if (priceLakhs < 10) return '9-10L';
+  if (priceLakhs < 11) return '10-11L';
+  if (priceLakhs < 12) return '11-12L';
+  if (priceLakhs < 13) return '12-13L';
+  if (priceLakhs < 14) return '13-14L';
+  if (priceLakhs < 15) return '14-15L';
+  if (priceLakhs < 16) return '15-16L';
+  if (priceLakhs < 17) return '16-17L';
+  if (priceLakhs < 18) return '17-18L';
+  if (priceLakhs < 19) return '18-19L';
+  if (priceLakhs < 20) return '19-20L';
+  if (priceLakhs < 21) return '20-21L';
+  if (priceLakhs < 22) return '21-22L';
+  if (priceLakhs < 23) return '22-23L';
+  if (priceLakhs < 24) return '23-24L';
+  return '24-25L';
+}
+
+export function validateAdminBackup(raw: unknown): { ok: true; payload: AdminBackupPayload } | { ok: false; error: string } {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: 'Invalid JSON structure: expected an object.' };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.version !== 1) {
+    return { ok: false, error: 'Unsupported backup version (expected version: 1).' };
+  }
+
+  const defaults = createDefaultWeights();
+  const isValidNum = (v: unknown, min: number, max: number): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+  if (!obj.weights || typeof obj.weights !== 'object') {
+    return { ok: false, error: 'Missing weights configuration.' };
+  }
+  const wObj = obj.weights as Record<string, unknown>;
+  const pillarsIn = (wObj.pillars ?? {}) as Record<string, unknown>;
+  const coreIn = (wObj.coreWeights ?? {}) as Record<string, unknown>;
+  const mustIn = (wObj.mustHaveWeights ?? {}) as Record<string, unknown>;
+  const feelIn = (wObj.feelGoodWeights ?? {}) as Record<string, unknown>;
+
+  const pillars = { ...defaults.pillars };
+  (['core', 'mustHave', 'feelGood'] as const).forEach((k) => {
+    if (pillarsIn[k] !== undefined && isValidNum(pillarsIn[k], 0, 100)) {
+      pillars[k] = pillarsIn[k] as number;
+    }
+  });
+  const coreWeights = { ...defaults.coreWeights };
+  CORE_META.forEach((m) => {
+    if (coreIn[m.key] !== undefined && isValidNum(coreIn[m.key], 0, 500)) {
+      coreWeights[m.key] = coreIn[m.key] as number;
+    }
+  });
+  const mustHaveWeights = { ...defaults.mustHaveWeights };
+  MUST_HAVE_META.forEach((m) => {
+    if (mustIn[m.key] !== undefined && isValidNum(mustIn[m.key], 0, 500)) {
+      mustHaveWeights[m.key] = mustIn[m.key] as number;
+    }
+  });
+  const feelGoodWeights = { ...defaults.feelGoodWeights };
+  FEEL_GOOD_META.forEach((m) => {
+    if (feelIn[m.key] !== undefined && isValidNum(feelIn[m.key], 0, 500)) {
+      feelGoodWeights[m.key] = feelIn[m.key] as number;
+    }
+  });
+
+  const rubricTiers = createDefaultRubricTiers();
+  if (obj.rubricTiers && typeof obj.rubricTiers === 'object') {
+    const tIn = obj.rubricTiers as Record<string, unknown>;
+    (Object.keys(DEFAULT_RUBRIC_TIERS) as (keyof RubricTierConfig)[]).forEach((group) => {
+      const gIn = tIn[group];
+      if (!gIn || typeof gIn !== 'object') return;
+      const gMap = gIn as Record<string, unknown>;
+      const target = rubricTiers[group] as Record<string, number>;
+      Object.keys(target).forEach((key) => {
+        if (gMap[key] !== undefined && isValidNum(gMap[key], -10, 20)) {
+          target[key] = gMap[key] as number;
+        }
+      });
+    });
+  }
+
+  const variantOverrides: Record<string, VariantOverride> = {};
+  if (obj.variantOverrides && typeof obj.variantOverrides === 'object') {
+    const voIn = obj.variantOverrides as Record<string, unknown>;
+    const validSubKeys = new Set<string>([
+      ...CORE_META.map((m) => m.key),
+      ...MUST_HAVE_META.map((m) => m.key),
+      ...FEEL_GOOD_META.map((m) => m.key),
+    ]);
+    Object.entries(voIn).forEach(([vid, entry]) => {
+      if (!entry || typeof entry !== 'object') return;
+      const e = entry as Record<string, unknown>;
+      if (e.status !== 'verified' && e.status !== 'auto') return;
+      const rawOverrides: Partial<Record<SubCategoryKey, number>> = {};
+      if (e.rawOverrides && typeof e.rawOverrides === 'object') {
+        Object.entries(e.rawOverrides as Record<string, unknown>).forEach(([k, val]) => {
+          if (validSubKeys.has(k) && isValidNum(val, 0, 15)) {
+            rawOverrides[k as SubCategoryKey] = val;
+          }
+        });
+      }
+      variantOverrides[vid] = {
+        status: e.status,
+        rawOverrides: Object.keys(rawOverrides).length > 0 ? rawOverrides : undefined,
+        notes: typeof e.notes === 'string' ? e.notes.slice(0, 500) : undefined,
+        updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
+      };
+    });
+  }
+
+  const ingestedModels = Array.isArray(obj.ingestedModels)
+    ? (obj.ingestedModels as CarModel[]).filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
+    : [];
+  const ingestedVariants = Array.isArray(obj.ingestedVariants)
+    ? (obj.ingestedVariants as CarVariant[]).filter((v) => v && typeof v.id === 'string' && typeof v.carId === 'string')
+    : [];
+  const ingestDrafts = Array.isArray(obj.ingestDrafts) ? (obj.ingestDrafts as AdminBackupPayload['ingestDrafts']) : [];
+
+  return {
+    ok: true,
+    payload: {
+      version: 1,
+      exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
+      weights: { pillars, coreWeights, mustHaveWeights, feelGoodWeights },
+      rubricTiers,
+      variantOverrides,
+      ingestedModels,
+      ingestedVariants,
+      ingestDrafts,
+    },
+  };
+}
 
 export interface SubCategoryMeta<K extends string> {
   key: K;
@@ -411,35 +710,47 @@ export function calcEnginePerformanceScore(
 }
 
 /**
- * Exact implementation of the Transmission rubric (Core Scores wt 35; ref card shows 30)
+ * Exact implementation of the Transmission rubric (Core Scores wt 35)
  */
 export function calcTransmissionScore(
   powertrain: Powertrain,
   transmission: Transmission,
   powerBhp: number,
-  dctClutchType?: 'wet' | 'dry'
+  dctClutchType?: 'wet' | 'dry',
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
 ): TransmissionTrace {
+  const t = tiers.transmission;
   if (powertrain === 'EV' || powertrain === 'Strong Hybrid' || transmission === 'EV' || transmission === 'e-CVT') {
-    return { score: 10, displayScore: 10, label: 'EV / Hybrid' };
+    return { score: t.evHybrid, displayScore: Math.round(t.evHybrid * 10) / 10, label: 'EV / Hybrid' };
   }
   switch (transmission) {
     case 'TC':
-      return { score: 9.7, displayScore: 9.7, label: 'Torque Converter (TC)' };
+      return { score: t.tc, displayScore: Math.round(t.tc * 10) / 10, label: 'Torque Converter (TC)' };
     case 'CVT':
-      return { score: 28 / 3, displayScore: 9.3, label: 'CVT', note: 'Exact ratio: 28/3 ≈ 9.33' };
+      return {
+        score: t.cvt,
+        displayScore: Math.round(t.cvt * 10) / 10,
+        label: 'CVT',
+        note: Math.abs(t.cvt - 28 / 3) < 1e-4 ? 'Exact ratio: 28/3 ≈ 9.33' : undefined,
+      };
     case 'DCT': {
       const isWet = dctClutchType === 'wet' || (dctClutchType === undefined && powerBhp >= 150);
       return isWet
-        ? { score: 25 / 3, displayScore: 8.3, label: 'Wet DCT', note: 'Exact ratio: 25/3 ≈ 8.33' }
-        : { score: 7.3, displayScore: 7.3, label: 'Dry DCT' };
+        ? {
+            score: t.wetDct,
+            displayScore: Math.round(t.wetDct * 10) / 10,
+            label: 'Wet DCT',
+            note: Math.abs(t.wetDct - 25 / 3) < 1e-4 ? 'Exact ratio: 25/3 ≈ 8.33' : undefined,
+          }
+        : { score: t.dryDct, displayScore: Math.round(t.dryDct * 10) / 10, label: 'Dry DCT' };
     }
     case 'AMT':
-      return { score: 5, displayScore: 5, label: 'AMT' };
+      return { score: t.amt, displayScore: Math.round(t.amt * 10) / 10, label: 'AMT' };
     case 'iMT':
-      return { score: 1.6, displayScore: 1.6, label: 'iMT' };
+      return { score: t.imt, displayScore: Math.round(t.imt * 10) / 10, label: 'iMT' };
     case 'MT':
     default:
-      return { score: 0, displayScore: 0, label: 'Manual (MT)' };
+      return { score: t.mt, displayScore: Math.round(t.mt * 10) / 10, label: 'Manual (MT)' };
   }
 }
 
@@ -594,46 +905,50 @@ export function calcFuelEfficiency(
   };
 }
 
-export function calcInfotainmentRubric(input: InfotainmentInput): RubricBreakdown {
+export function calcInfotainmentRubric(
+  input: InfotainmentInput,
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
+): RubricBreakdown {
+  const inf = tiers.infotainment;
   const screenMap: Record<InfotainmentInput['screenTier'], { label: string; pts: number }> = {
-    '12_smooth': { label: '12"+ touchscreen', pts: 4.5 },
-    '10_smooth': { label: '10"+ touchscreen', pts: 3.5 },
-    '8_9_smooth': { label: '8–9" touchscreen', pts: 3.0 },
-    under_8_basic: { label: '<8" basic screen', pts: 1.5 },
-    none: { label: 'No factory touchscreen', pts: 0 },
+    '12_smooth': { label: '12"+ touchscreen', pts: inf.screen12 },
+    '10_smooth': { label: '10"+ touchscreen', pts: inf.screen10 },
+    '8_9_smooth': { label: '8–9" touchscreen', pts: inf.screen8_9 },
+    under_8_basic: { label: '<8" basic screen', pts: inf.screenUnder8 },
+    none: { label: 'No factory touchscreen', pts: inf.screenNone },
   };
   const connMap: Record<InfotainmentInput['connectivity'], { label: string; pts: number }> = {
-    wireless: { label: 'Wireless Android Auto & CarPlay', pts: 1.0 },
-    wired: { label: 'Wired Android Auto & CarPlay', pts: 0.5 },
-    bluetooth: { label: 'Bluetooth / basic only', pts: 0 },
+    wireless: { label: 'Wireless Android Auto & CarPlay', pts: inf.connWireless },
+    wired: { label: 'Wired Android Auto & CarPlay', pts: inf.connWired },
+    bluetooth: { label: 'Bluetooth / basic only', pts: inf.connBluetooth },
   };
   const clusterMap: Record<InfotainmentInput['cluster'], { label: string; pts: number }> = {
-    '10_nav': { label: '10"+ Full Digital w/ map', pts: 2.0 },
-    '7_digital': { label: '7" Full Digital / TFT', pts: 1.5 },
-    semi_digital: { label: '4" / Semi-digital', pts: 0.75 },
-    analogue: { label: 'Basic analogue cluster', pts: 0.25 },
+    '10_nav': { label: '10"+ Full Digital w/ map', pts: inf.cluster10Nav },
+    '7_digital': { label: '7" Full Digital / TFT', pts: inf.cluster7Digital },
+    semi_digital: { label: '4" / Semi-digital', pts: inf.clusterSemiDigital },
+    analogue: { label: 'Basic analogue cluster', pts: inf.clusterAnalogue },
   };
   const audioMap: Record<InfotainmentInput['audio'], { label: string; pts: number }> = {
-    branded_8_sub: { label: 'Branded 6–8+ spk + Sub / Atmos', pts: 2.5 },
-    branded_6_8: { label: '6–8 speakers (no sub)', pts: 2.0 },
-    standard_6: { label: '6 speakers (4 + 2 tweeters)', pts: 1.25 },
-    standard_4: { label: '4 speakers', pts: 0.75 },
+    branded_8_sub: { label: 'Branded 6–8+ spk + Sub / Atmos', pts: inf.audioBranded8Sub },
+    branded_6_8: { label: '6–8 speakers (no sub)', pts: inf.audioBranded6_8 },
+    standard_6: { label: '6 speakers (4 + 2 tweeters)', pts: inf.audioStandard6 },
+    standard_4: { label: '4 speakers', pts: inf.audioStandard4 },
   };
 
   const s = screenMap[input.screenTier];
   const c = connMap[input.connectivity];
   const cl = clusterMap[input.cluster];
   const a = audioMap[input.audio];
-  const penalty = input.laggyPenalty ? -1.0 : 0;
+  const penalty = input.laggyPenalty ? inf.laggyPenalty : 0;
 
   const items = [
-    { label: 'Main Screen & UI', selection: s.label, points: s.pts, maxPoints: 4.5 },
-    { label: 'Connectivity', selection: c.label, points: c.pts, maxPoints: 1.0 },
-    { label: 'Instrument Cluster', selection: cl.label, points: cl.pts, maxPoints: 2.0 },
-    { label: 'Audio System', selection: a.label, points: a.pts, maxPoints: 2.5 },
+    { label: 'Main Screen & UI', selection: s.label, points: s.pts, maxPoints: inf.screen12 },
+    { label: 'Connectivity', selection: c.label, points: c.pts, maxPoints: inf.connWireless },
+    { label: 'Instrument Cluster', selection: cl.label, points: cl.pts, maxPoints: inf.cluster10Nav },
+    { label: 'Audio System', selection: a.label, points: a.pts, maxPoints: inf.audioBranded8Sub },
   ];
   if (input.laggyPenalty) {
-    items.push({ label: 'UI Fluidity Penalty', selection: 'Lag / dated UI', points: -1.0, maxPoints: 0 });
+    items.push({ label: 'UI Fluidity Penalty', selection: 'Lag / dated UI', points: inf.laggyPenalty, maxPoints: 0 });
   }
 
   const raw = s.pts + c.pts + cl.pts + a.pts + penalty;
@@ -642,30 +957,34 @@ export function calcInfotainmentRubric(input: InfotainmentInput): RubricBreakdow
   return { score, maxScore: 10, items };
 }
 
-export function calcWheelsRubric(input: WheelsInput): RubricBreakdown {
+export function calcWheelsRubric(
+  input: WheelsInput,
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
+): RubricBreakdown {
+  const wh = tiers.wheels;
   const sizeBaseMap: Record<WheelsInput['sizeInches'], number> = {
-    18: 10.0,
-    17: 9.0,
-    16: 7.0,
-    15: 6.0,
+    18: wh.size18,
+    17: wh.size17,
+    16: wh.size16,
+    15: wh.size15,
   };
   const rimMap: Record<WheelsInput['rimType'], { label: string; mod: number }> = {
-    alloy: { label: 'Alloy wheels', mod: 0 },
-    styled_steel: { label: 'Styled / covers', mod: -2.5 },
-    standard_steel: { label: 'Standard steel wheels', mod: -3.0 },
+    alloy: { label: 'Alloy wheels', mod: wh.rimAlloy },
+    styled_steel: { label: 'Styled / covers', mod: wh.rimStyledSteel },
+    standard_steel: { label: 'Standard steel wheels', mod: wh.rimStandardSteel },
   };
   const spareMap: Record<WheelsInput['spareType'], { label: string; mod: number }> = {
-    full_size: { label: 'Full-size spare', mod: 0 },
-    space_saver: { label: 'Space saver / 1 size smaller', mod: -0.5 },
-    none_kit: { label: 'No spare', mod: -1.5 },
+    full_size: { label: 'Full-size spare', mod: wh.spareFull },
+    space_saver: { label: 'Space saver / 1 size smaller', mod: wh.spareSpaceSaver },
+    none_kit: { label: 'No spare', mod: wh.spareNoneKit },
   };
 
   const base = sizeBaseMap[input.sizeInches];
   const rim = rimMap[input.rimType];
   const spare = spareMap[input.spareType];
   const raw = base + rim.mod + spare.mod;
-  const floored = raw < 1.0;
-  const score = Math.round(Math.min(10, Math.max(1.0, raw)) * 100) / 100;
+  const floored = raw < wh.floor;
+  const score = Math.round(Math.min(10, Math.max(wh.floor, raw)) * 100) / 100;
 
   return {
     score,
@@ -679,63 +998,75 @@ export function calcWheelsRubric(input: WheelsInput): RubricBreakdown {
   };
 }
 
-export function calcLightingRubric(input: LightingInput): RubricBreakdown {
+export function calcLightingRubric(
+  input: LightingInput,
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
+): RubricBreakdown {
+  const lt = tiers.lighting;
   const headMap: Record<LightingInput['headlamps'], { label: string; pts: number }> = {
-    bi_led_quad: { label: 'Bi-LED / Dual or Quad-pod LED Projector', pts: 7.5 },
-    single_led: { label: 'Single-beam LED Projector / Multi-reflector LED', pts: 6.0 },
-    halogen_proj: { label: 'Halogen Projector', pts: 4.0 },
-    halogen_ref: { label: 'Simple Halogen Reflector', pts: 2.0 },
+    bi_led_quad: { label: 'Bi-LED / Dual or Quad-pod LED Projector', pts: lt.headBiLed },
+    single_led: { label: 'Single-beam LED Projector / Multi-reflector LED', pts: lt.headSingleLed },
+    halogen_proj: { label: 'Halogen Projector', pts: lt.headHalogenProj },
+    halogen_ref: { label: 'Simple Halogen Reflector', pts: lt.headHalogenRef },
   };
   const drlMap: Record<LightingInput['drls'], { label: string; pts: number }> = {
-    led: { label: 'LED DRLs', pts: 1.0 },
-    none: { label: 'Halogen / None', pts: 0 },
+    led: { label: 'LED DRLs', pts: lt.drlLed },
+    none: { label: 'Halogen / None', pts: lt.drlNone },
   };
   const tailMap: Record<LightingInput['taillights'], { label: string; pts: number }> = {
-    connected_led: { label: 'Connected LED lightbar', pts: 1.5 },
-    led: { label: 'Non-connected LED', pts: 1.0 },
-    halogen: { label: 'Halogen taillamps', pts: 0 },
+    connected_led: { label: 'Connected LED lightbar', pts: lt.tailConnectedLed },
+    led: { label: 'Non-connected LED', pts: lt.tailLed },
+    halogen: { label: 'Halogen taillamps', pts: lt.tailHalogen },
   };
 
   const h = headMap[input.headlamps];
   const d = drlMap[input.drls];
   const t = tailMap[input.taillights];
-  const score = Math.round(Math.min(10, h.pts + d.pts + t.pts) * 100) / 100;
+  const score = Math.round(Math.min(10, Math.max(0, h.pts + d.pts + t.pts)) * 100) / 100;
 
   return {
     score,
     maxScore: 10,
     items: [
-      { label: 'Headlamps', selection: h.label, points: h.pts, maxPoints: 7.5 },
-      { label: 'DRLs', selection: d.label, points: d.pts, maxPoints: 1.0 },
-      { label: 'Taillights', selection: t.label, points: t.pts, maxPoints: 1.5 },
+      { label: 'Headlamps', selection: h.label, points: h.pts, maxPoints: lt.headBiLed },
+      { label: 'DRLs', selection: d.label, points: d.pts, maxPoints: lt.drlLed },
+      { label: 'Taillights', selection: t.label, points: t.pts, maxPoints: lt.tailConnectedLed },
     ],
   };
 }
 
-export function calcAdasRubric(input: AdasInput): RubricBreakdown {
+export function calcAdasRubric(
+  input: AdasInput,
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
+): RubricBreakdown {
+  const ad = tiers.adas;
   const map: Record<AdasInput['tier'], { label: string; pts: number }> = {
-    l2_radar_stop_go: { label: 'Level 2 (Radar + Camera) w/ ACC Stop & Go + LKA + AEB', pts: 10 },
-    l2_cam_or_no_stopgo: { label: 'Level 2 (Camera-only) or Radar+Cam w/o Stop & Go', pts: 8 },
-    l1_basic: { label: 'Level 1 / Basic ADAS (AEB / FCW / LDW only)', pts: 5 },
-    none: { label: 'No ADAS', pts: 0 },
+    l2_radar_stop_go: { label: 'Level 2 (Radar + Camera) w/ ACC Stop & Go + LKA + AEB', pts: ad.l2RadarStopGo },
+    l2_cam_or_no_stopgo: { label: 'Level 2 (Camera-only) or Radar+Cam w/o Stop & Go', pts: ad.l2CamOrNoStopGo },
+    l1_basic: { label: 'Level 1 / Basic ADAS (AEB / FCW / LDW only)', pts: ad.l1Basic },
+    none: { label: 'No ADAS', pts: ad.none },
   };
   const entry = map[input.tier];
   return {
-    score: entry.pts,
+    score: Math.max(0, Math.min(12, entry.pts)),
     maxScore: 10,
     items: [{ label: 'ADAS Tier', selection: entry.label, points: entry.pts, maxPoints: 10 }],
   };
 }
 
-export function calcTailgateRubric(input: TailgateInput): RubricBreakdown {
+export function calcTailgateRubric(
+  input: TailgateInput,
+  tiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS
+): RubricBreakdown {
+  const tg = tiers.electricTailgate;
   const map: Record<TailgateInput['tier'], { label: string; pts: number }> = {
-    powered_gesture: { label: 'Motorized Powered Tailgate w/ Gesture Control', pts: 10 },
-    powered_button: { label: 'Button-Based Motorized Powered Tailgate', pts: 8 },
-    manual: { label: 'Manual / Remote Pop Latch Only', pts: 0 },
+    powered_gesture: { label: 'Motorized Powered Tailgate w/ Gesture Control', pts: tg.poweredGesture },
+    powered_button: { label: 'Button-Based Motorized Powered Tailgate', pts: tg.poweredButton },
+    manual: { label: 'Manual / Remote Pop Latch Only', pts: tg.manual },
   };
   const entry = map[input.tier];
   return {
-    score: entry.pts,
+    score: Math.max(0, Math.min(12, entry.pts)),
     maxScore: 10,
     items: [{ label: 'Tailgate Mechanism', selection: entry.label, points: entry.pts, maxPoints: 10 }],
   };
@@ -744,7 +1075,9 @@ export function calcTailgateRubric(input: TailgateInput): RubricBreakdown {
 export function scoreVariantRaw(
   variant: CarVariant,
   car: CarModel,
-  weights: WeightConfig
+  weights: WeightConfig,
+  rubricTiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS,
+  override?: VariantOverride
 ): Omit<ScoredVariant, 'expectedScore' | 'vfmTrendScore' | 'vfmTrendPct'> {
   const reliabilityTrace = calcReliabilityScore(
     car.brand,
@@ -764,7 +1097,8 @@ export function scoreVariantRaw(
     variant.powertrain,
     variant.transmission,
     variant.powerBhp,
-    variant.dctClutchType
+    variant.dctClutchType,
+    rubricTiers
   );
   const feTrace = calcFuelEfficiency(
     variant.powertrain,
@@ -774,17 +1108,39 @@ export function scoreVariantRaw(
     variant.batteryKwh
   );
 
-  const infoRubric = calcInfotainmentRubric(variant.rubrics.infotainment);
-  const wheelsRubric = calcWheelsRubric(variant.rubrics.wheels);
-  const lightingRubric = calcLightingRubric(variant.rubrics.lighting);
-  const adasRubric = calcAdasRubric(variant.rubrics.adas);
-  const tailgateRubric = calcTailgateRubric(variant.rubrics.electricTailgate);
+  const infoRubric = calcInfotainmentRubric(variant.rubrics.infotainment, rubricTiers);
+  const wheelsRubric = calcWheelsRubric(variant.rubrics.wheels, rubricTiers);
+  const lightingRubric = calcLightingRubric(variant.rubrics.lighting, rubricTiers);
+  const adasRubric = calcAdasRubric(variant.rubrics.adas, rubricTiers);
+  const tailgateRubric = calcTailgateRubric(variant.rubrics.electricTailgate, rubricTiers);
 
   const vs = variant.verifiedScores;
+  const rawOv = override?.rawOverrides;
+  const txMod = isRubricGroupModified(rubricTiers, 'transmission');
+  const infMod = isRubricGroupModified(rubricTiers, 'infotainment');
+  const whMod = isRubricGroupModified(rubricTiers, 'wheels');
+  const ltMod = isRubricGroupModified(rubricTiers, 'lighting');
+  const adMod = isRubricGroupModified(rubricTiers, 'adas');
+  const tgMod = isRubricGroupModified(rubricTiers, 'electricTailgate');
+  const camMod = isRubricGroupModified(rubricTiers, 'camera360');
+  const orvmMod = isRubricGroupModified(rubricTiers, 'autoFoldingOrvm');
+  const armMod = isRubricGroupModified(rubricTiers, 'armrest');
+  const epbMod = isRubricGroupModified(rubricTiers, 'epbAutoHold');
+  const fogMod = isRubricGroupModified(rubricTiers, 'fogLights');
+  const sunMod = isRubricGroupModified(rubricTiers, 'panoramicSunroof');
+  const padMod = isRubricGroupModified(rubricTiers, 'paddleShifter');
+  const chgMod = isRubricGroupModified(rubricTiers, 'typeCWirelessCharger');
+  const seatMod = isRubricGroupModified(rubricTiers, 'electricSeatMemory');
+  const winMod = isRubricGroupModified(rubricTiers, 'oneTouchWindows');
 
-  // 1. Core Pillar (exact 14 parameters summing to 650 — exact sheet scores preserved for Verified variants)
+  const tierRatio = (val: number) => Math.max(0, Math.min(1.5, val / 10));
+
+  // 1. Core Pillar (14 parameters summing to 650 baseline — exact baseline preserved for Verified variants)
   const coreRawMap: Record<CoreKey, number> = vs
-    ? { ...vs.core }
+    ? {
+        ...vs.core,
+        ...(txMod ? { transmission: transmissionTrace.score } : {}),
+      }
     : {
         reliability: reliabilityTrace.score,
         enginePerformance: enginePerformanceTrace.score,
@@ -802,6 +1158,16 @@ export function scoreVariantRaw(
         transmission: transmissionTrace.score,
       };
 
+  // Apply per-variant raw overrides to Core
+  if (rawOv) {
+    CORE_META.forEach((meta) => {
+      const ovVal = rawOv[meta.key];
+      if (typeof ovVal === 'number' && Number.isFinite(ovVal)) {
+        coreRawMap[meta.key] = ovVal;
+      }
+    });
+  }
+
   let coreWeightSum = 0;
   let coreEarnedSum = 0;
   CORE_META.forEach((meta) => {
@@ -811,11 +1177,118 @@ export function scoreVariantRaw(
   });
   const corePct = coreWeightSum > 0 ? (coreEarnedSum / coreWeightSum) * 100 : 0;
 
-  // 2. Must Have Pillar (exact sheet ratios for Verified variants so default sums match Variant Scoring to 0.01)
+  // 2. Must Have Pillar
+  const autoMustHaveMap: Record<MustHaveKey, { ratio: number; status: string }> = {
+    infotainment: { ratio: infoRubric.score / 10, status: `${infoRubric.score.toFixed(2)} / 10 rubric` },
+    rearAc: { ratio: variant.mustHave.rearAc ? 1 : 0, status: variant.mustHave.rearAc ? 'Included' : 'Absent' },
+    pushStartKeyless: { ratio: variant.mustHave.pushStartKeyless ? 1 : 0, status: variant.mustHave.pushStartKeyless ? 'Included' : 'Absent' },
+    camera360: {
+      ratio:
+        variant.mustHave.camera360 === '360'
+          ? tierRatio(rubricTiers.camera360.surround)
+          : variant.mustHave.camera360 === 'reverse_guidance'
+            ? tierRatio(rubricTiers.camera360.reverseGuidance)
+            : variant.mustHave.camera360 === 'reverse_only'
+              ? tierRatio(rubricTiers.camera360.reverseOnly)
+              : tierRatio(rubricTiers.camera360.none),
+      status:
+        variant.mustHave.camera360 === '360'
+          ? '360° Surround'
+          : variant.mustHave.camera360 === 'reverse_guidance'
+            ? 'Reverse + Guidance'
+            : variant.mustHave.camera360 === 'reverse_only'
+              ? 'Reverse Only'
+              : 'Sensors Only',
+    },
+    epbAutoHold: {
+      ratio:
+        variant.mustHave.epbAutoHold === 'epb_autohold'
+          ? tierRatio(rubricTiers.epbAutoHold.both)
+          : variant.mustHave.epbAutoHold === 'epb_only'
+            ? tierRatio(rubricTiers.epbAutoHold.epbOnly)
+            : tierRatio(rubricTiers.epbAutoHold.none),
+      status:
+        variant.mustHave.epbAutoHold === 'epb_autohold'
+          ? 'EPB + Auto Hold'
+          : variant.mustHave.epbAutoHold === 'epb_only'
+            ? 'EPB Only'
+            : 'Manual Handbrake',
+    },
+    alloyWheels: { ratio: wheelsRubric.score / 10, status: `${wheelsRubric.score.toFixed(2)} / 10 rubric` },
+    cruiseControl: { ratio: variant.mustHave.cruiseControl ? 1 : 0, status: variant.mustHave.cruiseControl ? 'Included' : 'Absent' },
+    autoAc: { ratio: variant.mustHave.autoAc ? 1 : 0, status: variant.mustHave.autoAc ? 'Auto Climate' : 'Manual AC' },
+    autoFoldingOrvm: {
+      ratio:
+        variant.mustHave.autoFoldingOrvm === 'auto'
+          ? tierRatio(rubricTiers.autoFoldingOrvm.auto)
+          : variant.mustHave.autoFoldingOrvm === 'electric'
+            ? tierRatio(rubricTiers.autoFoldingOrvm.electric)
+            : tierRatio(rubricTiers.autoFoldingOrvm.none),
+      status:
+        variant.mustHave.autoFoldingOrvm === 'auto'
+          ? 'Auto Folding'
+          : variant.mustHave.autoFoldingOrvm === 'electric'
+            ? 'Electric Folding'
+            : 'Manual Fold',
+    },
+    armrest: {
+      ratio:
+        variant.mustHave.armrest === 'front_rear'
+          ? tierRatio(rubricTiers.armrest.frontRear)
+          : variant.mustHave.armrest === 'front_only'
+            ? tierRatio(rubricTiers.armrest.frontOnly)
+            : tierRatio(rubricTiers.armrest.none),
+      status:
+        variant.mustHave.armrest === 'front_rear'
+          ? 'Front & Rear'
+          : variant.mustHave.armrest === 'front_only'
+            ? 'Front Only'
+            : 'None',
+    },
+    adjRearHeadrests: { ratio: variant.mustHave.adjRearHeadrests ? 1 : 0, status: variant.mustHave.adjRearHeadrests ? 'Adjustable' : 'Fixed' },
+    autoHeadlamps: { ratio: variant.mustHave.autoHeadlamps ? 1 : 0, status: variant.mustHave.autoHeadlamps ? 'Included' : 'Manual' },
+    splitRearSeats: { ratio: variant.mustHave.splitRearSeats ? 1 : 0, status: variant.mustHave.splitRearSeats ? '60:40 Split' : 'Bench Fold' },
+    ledHeadlamps: { ratio: lightingRubric.score / 10, status: `${lightingRubric.score.toFixed(2)} / 10 rubric` },
+    allWheelDisc: { ratio: variant.mustHave.allWheelDisc ? 1 : 0, status: variant.mustHave.allWheelDisc ? '4-Wheel Disc' : 'Front Disc / Rear Drum' },
+    driverSeatHeight: { ratio: variant.mustHave.driverSeatHeight ? 1 : 0, status: variant.mustHave.driverSeatHeight ? 'Height Adjustable' : 'Fixed' },
+    hillAssist: { ratio: variant.mustHave.hillAssist ? 1 : 0, status: variant.mustHave.hillAssist ? 'Hill Hold / Descent' : 'Absent' },
+    telescopicSteering: { ratio: variant.mustHave.telescopicSteering ? 1 : 0, status: variant.mustHave.telescopicSteering ? 'Tilt & Telescopic' : 'Tilt Only' },
+    rearWiperWasher: { ratio: variant.mustHave.rearWiperWasher ? 1 : 0, status: variant.mustHave.rearWiperWasher ? 'Included' : 'Absent' },
+    rearDefogger: { ratio: variant.mustHave.rearDefogger ? 1 : 0, status: variant.mustHave.rearDefogger ? 'Included' : 'Absent' },
+    fogLights: {
+      ratio:
+        variant.mustHave.fogLights === 'front_rear'
+          ? tierRatio(rubricTiers.fogLights.frontRear)
+          : variant.mustHave.fogLights === 'front_only'
+            ? tierRatio(rubricTiers.fogLights.frontOnly)
+            : tierRatio(rubricTiers.fogLights.none),
+      status:
+        variant.mustHave.fogLights === 'front_rear'
+          ? 'Front & Rear'
+          : variant.mustHave.fogLights === 'front_only'
+            ? 'Front Fog Lights'
+            : 'None',
+    },
+    blindSpotMonitor: { ratio: variant.mustHave.blindSpotMonitor ? 1 : 0, status: variant.mustHave.blindSpotMonitor ? 'Included' : 'Absent' },
+    tpms: { ratio: variant.mustHave.tpms ? 1 : 0, status: variant.mustHave.tpms ? 'Included' : 'Absent' },
+  };
+
   const mustHaveRatioMap: Record<MustHaveKey, { ratio: number; status: string }> = vs
     ? (Object.fromEntries(
         MUST_HAVE_META.map((meta) => {
           const item = vs.mustHave[meta.key];
+          const useAutoForMod =
+            (meta.key === 'infotainment' && infMod) ||
+            (meta.key === 'alloyWheels' && whMod) ||
+            (meta.key === 'ledHeadlamps' && ltMod) ||
+            (meta.key === 'camera360' && camMod) ||
+            (meta.key === 'autoFoldingOrvm' && orvmMod) ||
+            (meta.key === 'armrest' && armMod) ||
+            (meta.key === 'epbAutoHold' && epbMod) ||
+            (meta.key === 'fogLights' && fogMod);
+          if (useAutoForMod) {
+            return [meta.key, autoMustHaveMap[meta.key]];
+          }
           return [
             meta.key,
             {
@@ -825,46 +1298,19 @@ export function scoreVariantRaw(
           ];
         })
       ) as Record<MustHaveKey, { ratio: number; status: string }>)
-    : {
-        infotainment: { ratio: infoRubric.score / 10, status: `${infoRubric.score.toFixed(2)} / 10 rubric` },
-        rearAc: { ratio: variant.mustHave.rearAc ? 1 : 0, status: variant.mustHave.rearAc ? 'Included' : 'Absent' },
-        pushStartKeyless: { ratio: variant.mustHave.pushStartKeyless ? 1 : 0, status: variant.mustHave.pushStartKeyless ? 'Included' : 'Absent' },
-        camera360: {
-          ratio: variant.mustHave.camera360 === '360' ? 1 : variant.mustHave.camera360 === 'reverse_guidance' ? 0.5 : variant.mustHave.camera360 === 'reverse_only' ? 5 / 30 : 0,
-          status: variant.mustHave.camera360 === '360' ? '360° Surround' : variant.mustHave.camera360 === 'reverse_guidance' ? 'Reverse + Guidance' : variant.mustHave.camera360 === 'reverse_only' ? 'Reverse Only' : 'Sensors Only',
-        },
-        epbAutoHold: {
-          ratio: variant.mustHave.epbAutoHold === 'epb_autohold' ? 1 : variant.mustHave.epbAutoHold === 'epb_only' ? 0.65 : 0,
-          status: variant.mustHave.epbAutoHold === 'epb_autohold' ? 'EPB + Auto Hold' : variant.mustHave.epbAutoHold === 'epb_only' ? 'EPB Only' : 'Manual Handbrake',
-        },
-        alloyWheels: { ratio: wheelsRubric.score / 10, status: `${wheelsRubric.score.toFixed(2)} / 10 rubric` },
-        cruiseControl: { ratio: variant.mustHave.cruiseControl ? 1 : 0, status: variant.mustHave.cruiseControl ? 'Included' : 'Absent' },
-        autoAc: { ratio: variant.mustHave.autoAc ? 1 : 0, status: variant.mustHave.autoAc ? 'Auto Climate' : 'Manual AC' },
-        autoFoldingOrvm: {
-          ratio: variant.mustHave.autoFoldingOrvm === 'auto' ? 1 : variant.mustHave.autoFoldingOrvm === 'electric' ? 10 / 12 : 0,
-          status: variant.mustHave.autoFoldingOrvm === 'auto' ? 'Auto Folding' : variant.mustHave.autoFoldingOrvm === 'electric' ? 'Electric Folding' : 'Manual Fold',
-        },
-        armrest: {
-          ratio: variant.mustHave.armrest === 'front_rear' ? 1 : variant.mustHave.armrest === 'front_only' ? 8 / 12 : 0,
-          status: variant.mustHave.armrest === 'front_rear' ? 'Front & Rear' : variant.mustHave.armrest === 'front_only' ? 'Front Only' : 'None',
-        },
-        adjRearHeadrests: { ratio: variant.mustHave.adjRearHeadrests ? 1 : 0, status: variant.mustHave.adjRearHeadrests ? 'Adjustable' : 'Fixed' },
-        autoHeadlamps: { ratio: variant.mustHave.autoHeadlamps ? 1 : 0, status: variant.mustHave.autoHeadlamps ? 'Included' : 'Manual' },
-        splitRearSeats: { ratio: variant.mustHave.splitRearSeats ? 1 : 0, status: variant.mustHave.splitRearSeats ? '60:40 Split' : 'Bench Fold' },
-        ledHeadlamps: { ratio: lightingRubric.score / 10, status: `${lightingRubric.score.toFixed(2)} / 10 rubric` },
-        allWheelDisc: { ratio: variant.mustHave.allWheelDisc ? 1 : 0, status: variant.mustHave.allWheelDisc ? '4-Wheel Disc' : 'Front Disc / Rear Drum' },
-        driverSeatHeight: { ratio: variant.mustHave.driverSeatHeight ? 1 : 0, status: variant.mustHave.driverSeatHeight ? 'Height Adjustable' : 'Fixed' },
-        hillAssist: { ratio: variant.mustHave.hillAssist ? 1 : 0, status: variant.mustHave.hillAssist ? 'Hill Hold / Descent' : 'Absent' },
-        telescopicSteering: { ratio: variant.mustHave.telescopicSteering ? 1 : 0, status: variant.mustHave.telescopicSteering ? 'Tilt & Telescopic' : 'Tilt Only' },
-        rearWiperWasher: { ratio: variant.mustHave.rearWiperWasher ? 1 : 0, status: variant.mustHave.rearWiperWasher ? 'Included' : 'Absent' },
-        rearDefogger: { ratio: variant.mustHave.rearDefogger ? 1 : 0, status: variant.mustHave.rearDefogger ? 'Included' : 'Absent' },
-        fogLights: {
-          ratio: variant.mustHave.fogLights === 'front_rear' ? 1 : variant.mustHave.fogLights === 'front_only' ? 0.65 : 0,
-          status: variant.mustHave.fogLights === 'front_rear' ? 'Front & Rear' : variant.mustHave.fogLights === 'front_only' ? 'Front Fog Lights' : 'None',
-        },
-        blindSpotMonitor: { ratio: variant.mustHave.blindSpotMonitor ? 1 : 0, status: variant.mustHave.blindSpotMonitor ? 'Included' : 'Absent' },
-        tpms: { ratio: variant.mustHave.tpms ? 1 : 0, status: variant.mustHave.tpms ? 'Included' : 'Absent' },
-      };
+    : autoMustHaveMap;
+
+  if (rawOv) {
+    MUST_HAVE_META.forEach((meta) => {
+      const ovVal = rawOv[meta.key];
+      if (typeof ovVal === 'number' && Number.isFinite(ovVal)) {
+        mustHaveRatioMap[meta.key] = {
+          ratio: ovVal / 10,
+          status: `${ovVal.toFixed(1)} / 10 (Verified edit)`,
+        };
+      }
+    });
+  }
 
   let mustHaveWeightSum = 0;
   let mustHaveEarnedSum = 0;
@@ -875,11 +1321,112 @@ export function scoreVariantRaw(
   });
   const mustHavePct = mustHaveWeightSum > 0 ? (mustHaveEarnedSum / mustHaveWeightSum) * 100 : 0;
 
-  // 3. Feel Good Pillar (exact 22 items, Sum 200)
+  // 3. Feel Good Pillar (22 items, Sum 200 baseline)
+  const autoFeelGoodMap: Record<FeelGoodKey, { ratio: number; status: string }> = {
+    panoramicSunroof: {
+      ratio:
+        variant.feelGood.panoramicSunroof === 'panoramic'
+          ? tierRatio(rubricTiers.panoramicSunroof.panoramic)
+          : variant.feelGood.panoramicSunroof === 'standard'
+            ? tierRatio(rubricTiers.panoramicSunroof.standard)
+            : tierRatio(rubricTiers.panoramicSunroof.none),
+      status:
+        variant.feelGood.panoramicSunroof === 'panoramic'
+          ? 'Panoramic'
+          : variant.feelGood.panoramicSunroof === 'standard'
+            ? 'Standard Sunroof'
+            : 'No Sunroof',
+    },
+    paddleShifter: {
+      ratio:
+        variant.feelGood.paddleShifter === 'both'
+          ? tierRatio(rubricTiers.paddleShifter.both)
+          : variant.feelGood.paddleShifter === 'single'
+            ? tierRatio(rubricTiers.paddleShifter.single)
+            : tierRatio(rubricTiers.paddleShifter.none),
+      status:
+        variant.feelGood.paddleShifter === 'both'
+          ? 'Paddles + Manual'
+          : variant.feelGood.paddleShifter === 'single'
+            ? 'Manual / Paddle'
+            : 'None',
+    },
+    rearMiddleHeadrest: { ratio: variant.feelGood.rearMiddleHeadrest ? 1 : 0, status: variant.feelGood.rearMiddleHeadrest ? 'Included' : 'Absent' },
+    autoDimmingIrvm: { ratio: variant.feelGood.autoDimmingIrvm ? 1 : 0, status: variant.feelGood.autoDimmingIrvm ? 'Auto-Dimming' : 'Manual Day/Night' },
+    rainSensingWiper: { ratio: variant.feelGood.rainSensingWiper ? 1 : 0, status: variant.feelGood.rainSensingWiper ? 'Included' : 'Manual' },
+    dashcam: { ratio: variant.feelGood.dashcam ? 1 : 0, status: variant.feelGood.dashcam ? 'Built-in Dashcam' : 'Absent' },
+    typeCWirelessCharger: {
+      ratio:
+        variant.feelGood.typeCWirelessCharger === 'both'
+          ? tierRatio(rubricTiers.typeCWirelessCharger.both)
+          : variant.feelGood.typeCWirelessCharger === 'partial'
+            ? tierRatio(rubricTiers.typeCWirelessCharger.partial)
+            : tierRatio(rubricTiers.typeCWirelessCharger.none),
+      status:
+        variant.feelGood.typeCWirelessCharger === 'both'
+          ? 'F&R Type-C + Wireless'
+          : variant.feelGood.typeCWirelessCharger === 'partial'
+            ? 'Partial Charging'
+            : 'Basic 12V/USB',
+    },
+    corneringLights: { ratio: variant.feelGood.corneringLights ? 1 : 0, status: variant.feelGood.corneringLights ? 'Included' : 'Absent' },
+    driveModes: { ratio: variant.feelGood.driveModes ? 1 : 0, status: variant.feelGood.driveModes ? 'Drive Modes' : 'Single Map' },
+    windowSunblinds: { ratio: variant.feelGood.windowSunblinds ? 1 : 0, status: variant.feelGood.windowSunblinds ? 'Rear Sunblinds' : 'Absent' },
+    ventilatedSeats: { ratio: variant.feelGood.ventilatedSeats ? 1 : 0, status: variant.feelGood.ventilatedSeats ? 'Front Ventilated' : 'Absent' },
+    adas: { ratio: adasRubric.score / 10, status: `${adasRubric.score.toFixed(0)} / 10 rubric` },
+    rearSeatRecline: { ratio: variant.feelGood.rearSeatRecline ? 1 : 0, status: variant.feelGood.rearSeatRecline ? 'Reclining Rear' : 'Fixed Backrest' },
+    electricSeatMemory: {
+      ratio:
+        variant.feelGood.electricSeatMemory === 'memory'
+          ? tierRatio(rubricTiers.electricSeatMemory.memory)
+          : variant.feelGood.electricSeatMemory === 'electric_only'
+            ? tierRatio(rubricTiers.electricSeatMemory.electricOnly)
+            : tierRatio(rubricTiers.electricSeatMemory.none),
+      status:
+        variant.feelGood.electricSeatMemory === 'memory'
+          ? 'Powered + Memory'
+          : variant.feelGood.electricSeatMemory === 'electric_only'
+            ? 'Powered (No Memory)'
+            : 'Manual',
+    },
+    leatherette: { ratio: variant.feelGood.leatherette ? 1 : 0, status: variant.feelGood.leatherette ? 'Leatherette' : 'Fabric' },
+    electricTailgate: { ratio: tailgateRubric.score / 10, status: `${tailgateRubric.score.toFixed(0)} / 10 rubric` },
+    dualZoneAc: { ratio: variant.feelGood.dualZoneAc ? 1 : 0, status: variant.feelGood.dualZoneAc ? 'Dual-Zone' : 'Single-Zone' },
+    oneTouchWindows: {
+      ratio:
+        variant.feelGood.oneTouchWindows === 'all'
+          ? tierRatio(rubricTiers.oneTouchWindows.all)
+          : variant.feelGood.oneTouchWindows === 'driver'
+            ? tierRatio(rubricTiers.oneTouchWindows.driver)
+            : tierRatio(rubricTiers.oneTouchWindows.none),
+      status:
+        variant.feelGood.oneTouchWindows === 'all'
+          ? 'All Windows'
+          : variant.feelGood.oneTouchWindows === 'driver'
+            ? 'Driver Only'
+            : 'None',
+    },
+    extendedThighSupport: { ratio: variant.feelGood.extendedThighSupport ? 1 : 0, status: variant.feelGood.extendedThighSupport ? 'Included' : 'Standard' },
+    terrainModes: { ratio: variant.feelGood.terrainModes ? 1 : 0, status: variant.feelGood.terrainModes ? 'Terrain Modes' : 'Absent' },
+    airPurifier: { ratio: variant.feelGood.airPurifier ? 1 : 0, status: variant.feelGood.airPurifier ? 'Built-in Purifier' : 'Absent' },
+    ambientLights: { ratio: variant.feelGood.ambientLights ? 1 : 0, status: variant.feelGood.ambientLights ? 'Ambient Lighting' : 'Absent' },
+  };
+
   const feelGoodRatioMap: Record<FeelGoodKey, { ratio: number; status: string }> = vs
     ? (Object.fromEntries(
         FEEL_GOOD_META.map((meta) => {
           const item = vs.feelGood[meta.key];
+          const useAutoForMod =
+            (meta.key === 'adas' && adMod) ||
+            (meta.key === 'electricTailgate' && tgMod) ||
+            (meta.key === 'panoramicSunroof' && sunMod) ||
+            (meta.key === 'paddleShifter' && padMod) ||
+            (meta.key === 'typeCWirelessCharger' && chgMod) ||
+            (meta.key === 'electricSeatMemory' && seatMod) ||
+            (meta.key === 'oneTouchWindows' && winMod);
+          if (useAutoForMod) {
+            return [meta.key, autoFeelGoodMap[meta.key]];
+          }
           return [
             meta.key,
             {
@@ -889,45 +1436,19 @@ export function scoreVariantRaw(
           ];
         })
       ) as Record<FeelGoodKey, { ratio: number; status: string }>)
-    : {
-        panoramicSunroof: {
-          ratio: variant.feelGood.panoramicSunroof === 'panoramic' ? 1 : variant.feelGood.panoramicSunroof === 'standard' ? 0.5 : 0,
-          status: variant.feelGood.panoramicSunroof === 'panoramic' ? 'Panoramic' : variant.feelGood.panoramicSunroof === 'standard' ? 'Standard Sunroof' : 'No Sunroof',
-        },
-        paddleShifter: {
-          ratio: variant.feelGood.paddleShifter === 'both' ? 1 : variant.feelGood.paddleShifter === 'single' ? 5 / 8 : 0,
-          status: variant.feelGood.paddleShifter === 'both' ? 'Paddles + Manual' : variant.feelGood.paddleShifter === 'single' ? 'Manual / Paddle' : 'None',
-        },
-        rearMiddleHeadrest: { ratio: variant.feelGood.rearMiddleHeadrest ? 1 : 0, status: variant.feelGood.rearMiddleHeadrest ? 'Included' : 'Absent' },
-        autoDimmingIrvm: { ratio: variant.feelGood.autoDimmingIrvm ? 1 : 0, status: variant.feelGood.autoDimmingIrvm ? 'Auto-Dimming' : 'Manual Day/Night' },
-        rainSensingWiper: { ratio: variant.feelGood.rainSensingWiper ? 1 : 0, status: variant.feelGood.rainSensingWiper ? 'Included' : 'Manual' },
-        dashcam: { ratio: variant.feelGood.dashcam ? 1 : 0, status: variant.feelGood.dashcam ? 'Built-in Dashcam' : 'Absent' },
-        typeCWirelessCharger: {
-          ratio: variant.feelGood.typeCWirelessCharger === 'both' ? 1 : variant.feelGood.typeCWirelessCharger === 'partial' ? 0.5 : 0,
-          status: variant.feelGood.typeCWirelessCharger === 'both' ? 'F&R Type-C + Wireless' : variant.feelGood.typeCWirelessCharger === 'partial' ? 'Partial Charging' : 'Basic 12V/USB',
-        },
-        corneringLights: { ratio: variant.feelGood.corneringLights ? 1 : 0, status: variant.feelGood.corneringLights ? 'Included' : 'Absent' },
-        driveModes: { ratio: variant.feelGood.driveModes ? 1 : 0, status: variant.feelGood.driveModes ? 'Drive Modes' : 'Single Map' },
-        windowSunblinds: { ratio: variant.feelGood.windowSunblinds ? 1 : 0, status: variant.feelGood.windowSunblinds ? 'Rear Sunblinds' : 'Absent' },
-        ventilatedSeats: { ratio: variant.feelGood.ventilatedSeats ? 1 : 0, status: variant.feelGood.ventilatedSeats ? 'Front Ventilated' : 'Absent' },
-        adas: { ratio: adasRubric.score / 10, status: `${adasRubric.score.toFixed(0)} / 10 rubric` },
-        rearSeatRecline: { ratio: variant.feelGood.rearSeatRecline ? 1 : 0, status: variant.feelGood.rearSeatRecline ? 'Reclining Rear' : 'Fixed Backrest' },
-        electricSeatMemory: {
-          ratio: variant.feelGood.electricSeatMemory === 'memory' ? 1 : variant.feelGood.electricSeatMemory === 'electric_only' ? 0.7 : 0,
-          status: variant.feelGood.electricSeatMemory === 'memory' ? 'Powered + Memory' : variant.feelGood.electricSeatMemory === 'electric_only' ? 'Powered (No Memory)' : 'Manual',
-        },
-        leatherette: { ratio: variant.feelGood.leatherette ? 1 : 0, status: variant.feelGood.leatherette ? 'Leatherette' : 'Fabric' },
-        electricTailgate: { ratio: tailgateRubric.score / 10, status: `${tailgateRubric.score.toFixed(0)} / 10 rubric` },
-        dualZoneAc: { ratio: variant.feelGood.dualZoneAc ? 1 : 0, status: variant.feelGood.dualZoneAc ? 'Dual-Zone' : 'Single-Zone' },
-        oneTouchWindows: {
-          ratio: variant.feelGood.oneTouchWindows === 'all' ? 1 : variant.feelGood.oneTouchWindows === 'driver' ? 0.4 : 0,
-          status: variant.feelGood.oneTouchWindows === 'all' ? 'All Windows' : variant.feelGood.oneTouchWindows === 'driver' ? 'Driver Only' : 'None',
-        },
-        extendedThighSupport: { ratio: variant.feelGood.extendedThighSupport ? 1 : 0, status: variant.feelGood.extendedThighSupport ? 'Included' : 'Standard' },
-        terrainModes: { ratio: variant.feelGood.terrainModes ? 1 : 0, status: variant.feelGood.terrainModes ? 'Terrain Modes' : 'Absent' },
-        airPurifier: { ratio: variant.feelGood.airPurifier ? 1 : 0, status: variant.feelGood.airPurifier ? 'Built-in Purifier' : 'Absent' },
-        ambientLights: { ratio: variant.feelGood.ambientLights ? 1 : 0, status: variant.feelGood.ambientLights ? 'Ambient Lighting' : 'Absent' },
-      };
+    : autoFeelGoodMap;
+
+  if (rawOv) {
+    FEEL_GOOD_META.forEach((meta) => {
+      const ovVal = rawOv[meta.key];
+      if (typeof ovVal === 'number' && Number.isFinite(ovVal)) {
+        feelGoodRatioMap[meta.key] = {
+          ratio: ovVal / 10,
+          status: `${ovVal.toFixed(1)} / 10 (Verified edit)`,
+        };
+      }
+    });
+  }
 
   let feelGoodWeightSum = 0;
   let feelGoodEarnedSum = 0;
@@ -1033,10 +1554,12 @@ export function scoreVariantRaw(
 
   const vfmIndex = (vfmRatio / 5) * 100;
 
+  const isVerified = override ? override.status === 'verified' : Boolean(variant.isVerified);
+
   return {
     variant,
     car,
-    isVerified: Boolean(variant.isVerified),
+    isVerified,
     corePct: Math.round(corePct * 10) / 10,
     mustHavePct: Math.round(mustHavePct * 10) / 10,
     feelGoodPct: Math.round(feelGoodPct * 10) / 10,
@@ -1110,20 +1633,22 @@ export function calcVfmTrendRegression(
 export function scoreAllVariantsWithRegression(
   variants: CarVariant[],
   carsById: Record<string, CarModel>,
-  weights: WeightConfig
+  weights: WeightConfig,
+  rubricTiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS,
+  variantOverrides: Record<string, VariantOverride> = {}
 ): { scoredVariants: ScoredVariant[]; regression: VfmTrendRegression } {
   const raw = variants
     .map((v) => {
       const car = carsById[v.carId];
       if (!car) return null;
-      return scoreVariantRaw(v, car, weights);
+      return scoreVariantRaw(v, car, weights, rubricTiers, variantOverrides[v.id]);
     })
     .filter(
       (item): item is Omit<ScoredVariant, 'expectedScore' | 'vfmTrendScore' | 'vfmTrendPct'> =>
         item !== null
     );
 
-  // Fit the logarithmic trendline on Verified sheet variants so Value Trend matches the sheet exactly
+  // Fit the logarithmic trendline on Verified variants so Value Trend always stays calibrated to Verified data
   const verifiedPool = raw.filter((r) => r.isVerified);
   const fitPool = verifiedPool.length >= 2 ? verifiedPool : raw;
   const scopeLabel = verifiedPool.length >= 2 ? `${verifiedPool.length} verified variants` : `${raw.length} variants`;
@@ -1148,9 +1673,11 @@ export function scoreAllVariantsWithRegression(
 export function scoreAllVariants(
   variants: CarVariant[],
   carsById: Record<string, CarModel>,
-  weights: WeightConfig
+  weights: WeightConfig,
+  rubricTiers: RubricTierConfig = DEFAULT_RUBRIC_TIERS,
+  variantOverrides: Record<string, VariantOverride> = {}
 ): ScoredVariant[] {
-  return scoreAllVariantsWithRegression(variants, carsById, weights).scoredVariants;
+  return scoreAllVariantsWithRegression(variants, carsById, weights, rubricTiers, variantOverrides).scoredVariants;
 }
 
 export function aggregateByCar(cars: CarModel[], scoredVariants: ScoredVariant[]): ScoredCarSummary[] {

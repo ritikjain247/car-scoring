@@ -4,23 +4,93 @@ import {
   ArrowUp,
   ArrowUpDown,
   BadgeCheck,
+  Check,
   ChevronRight,
+  GitCompare,
   ListFilter,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
-import { PRICE_BRACKETS } from '../data/carsCatalog';
 import {
   Powertrain,
-  PriceBracket,
   ScoredCarSummary,
   ScoredVariant,
   Segment,
   Transmission,
 } from '../types/car';
 import { WeightSidebar } from './WeightSidebar';
+
+type PricePresetId =
+  | 'All'
+  | 'under-8'
+  | '8-10'
+  | '10-12'
+  | '12-15'
+  | '15-20'
+  | '20-25'
+  | '25-plus'
+  | 'custom';
+
+const PRICE_SLIDER_MIN = 4;
+const PRICE_SLIDER_MAX = 50;
+
+const PRICE_PRESETS: Array<{
+  id: Exclude<PricePresetId, 'custom'>;
+  label: string;
+  min: number | null;
+  max: number | null;
+}> = [
+  { id: 'All', label: 'All', min: null, max: null },
+  { id: 'under-8', label: 'Under 8L', min: null, max: 8 },
+  { id: '8-10', label: '8 - 10L', min: 8, max: 10 },
+  { id: '10-12', label: '10 - 12L', min: 10, max: 12 },
+  { id: '12-15', label: '12 - 15L', min: 12, max: 15 },
+  { id: '15-20', label: '15 - 20L', min: 15, max: 20 },
+  { id: '20-25', label: '20 - 25L', min: 20, max: 25 },
+  { id: '25-plus', label: '25L+', min: 25, max: null },
+];
+
+function matchesPriceFilter(
+  priceLakhs: number,
+  preset: PricePresetId,
+  customMinRaw: string,
+  customMaxRaw: string
+): boolean {
+  if (preset === 'All') return true;
+  if (preset === 'custom') {
+    const min = parseMinFilter(customMinRaw);
+    const max = parseMinFilter(customMaxRaw);
+    if (min !== null && priceLakhs < min) return false;
+    if (max !== null && priceLakhs > max) return false;
+    return true;
+  }
+  const found = PRICE_PRESETS.find((p) => p.id === preset);
+  if (!found) return true;
+  if (found.min !== null && priceLakhs < found.min) return false;
+  if (found.max !== null && priceLakhs >= found.max) return false;
+  return true;
+}
+
+function formatPriceFilterLabel(
+  preset: PricePresetId,
+  customMinRaw: string,
+  customMaxRaw: string
+): string {
+  if (preset === 'custom') {
+    const min = parseMinFilter(customMinRaw);
+    const max = parseMinFilter(customMaxRaw);
+    if (min !== null && max !== null) return `₹${min}L – ₹${max}L`;
+    if (min !== null) return `≥ ₹${min}L`;
+    if (max !== null) return `≤ ₹${max}L`;
+    return 'Custom Price';
+  }
+  const found = PRICE_PRESETS.find((p) => p.id === preset);
+  if (!found || found.id === 'All') return 'All';
+  if (found.id === 'under-8') return 'Under ₹8L';
+  return `₹${found.label}`;
+}
 
 type ViewMode = 'variants' | 'cars';
 type SourceFilter = 'all' | 'verified' | 'auto';
@@ -102,13 +172,23 @@ function formatTrendDelta(delta: number): string {
 }
 
 export const DashboardView: React.FC = () => {
-  const { scoredVariants, carSummaries, weights, activePresetId, allPresets, navigate } =
-    useScoring();
+  const {
+    scoredVariants,
+    carSummaries,
+    weights,
+    activePresetId,
+    allPresets,
+    navigate,
+    compareIds,
+    toggleCompare,
+  } = useScoring();
 
   const [viewMode, setViewMode] = useState<ViewMode>('variants');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('verified');
   const [segmentFilter, setSegmentFilter] = useState<'All' | Segment>('All');
-  const [bracketFilter, setBracketFilter] = useState<'All' | PriceBracket>('All');
+  const [pricePreset, setPricePreset] = useState<PricePresetId>('All');
+  const [customMinPrice, setCustomMinPrice] = useState<string>('');
+  const [customMaxPrice, setCustomMaxPrice] = useState<string>('');
   const [powertrainFilter, setPowertrainFilter] = useState<'All' | Powertrain>('All');
   const [transmissionFilter, setTransmissionFilter] = useState<TransmissionFilter>('All');
   const [minTotal, setMinTotal] = useState<string>('');
@@ -175,7 +255,9 @@ export const DashboardView: React.FC = () => {
       if (sourceFilter === 'verified' && !sv.isVerified) return false;
       if (sourceFilter === 'auto' && sv.isVerified) return false;
       if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
-      if (bracketFilter !== 'All' && sv.variant.priceBracket !== bracketFilter) return false;
+      if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
+        return false;
+      }
       if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
       if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) return false;
       const totalThreshold = parseMinFilter(minTotal);
@@ -226,7 +308,9 @@ export const DashboardView: React.FC = () => {
     scoredVariants,
     sourceFilter,
     segmentFilter,
-    bracketFilter,
+    pricePreset,
+    customMinPrice,
+    customMaxPrice,
     powertrainFilter,
     transmissionFilter,
     minTotal,
@@ -247,7 +331,9 @@ export const DashboardView: React.FC = () => {
           if (sourceFilter === 'verified' && !sv.isVerified) return false;
           if (sourceFilter === 'auto' && sv.isVerified) return false;
           if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
-          if (bracketFilter !== 'All' && sv.variant.priceBracket !== bracketFilter) return false;
+          if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
+            return false;
+          }
           if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
           if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) {
             return false;
@@ -318,7 +404,9 @@ export const DashboardView: React.FC = () => {
     carSummaries,
     sourceFilter,
     segmentFilter,
-    bracketFilter,
+    pricePreset,
+    customMinPrice,
+    customMaxPrice,
     powertrainFilter,
     transmissionFilter,
     minTotal,
@@ -352,8 +440,62 @@ export const DashboardView: React.FC = () => {
   const minFeelGoodVal = parseMinFilter(minFeelGood);
   const minVfmTrendVal = parseMinFilter(minVfmTrend);
 
+  const hasPriceFilter =
+    pricePreset !== 'All' &&
+    (pricePreset !== 'custom' ||
+      parseMinFilter(customMinPrice) !== null ||
+      parseMinFilter(customMaxPrice) !== null);
+
+  const sliderMinValue = Math.max(
+    PRICE_SLIDER_MIN,
+    Math.min(PRICE_SLIDER_MAX, parseMinFilter(customMinPrice) ?? PRICE_SLIDER_MIN)
+  );
+  const sliderMaxValue = Math.max(
+    PRICE_SLIDER_MIN,
+    Math.min(PRICE_SLIDER_MAX, parseMinFilter(customMaxPrice) ?? PRICE_SLIDER_MAX)
+  );
+  const sliderLowPct =
+    ((Math.min(sliderMinValue, sliderMaxValue) - PRICE_SLIDER_MIN) /
+      (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) *
+    100;
+  const sliderHighPct =
+    ((Math.max(sliderMinValue, sliderMaxValue) - PRICE_SLIDER_MIN) /
+      (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) *
+    100;
+
+  const handleSelectPricePreset = (nextPreset: PricePresetId) => {
+    setPricePreset(nextPreset);
+    if (nextPreset === 'All') {
+      setCustomMinPrice('');
+      setCustomMaxPrice('');
+      return;
+    }
+    if (nextPreset === 'custom') return;
+    const found = PRICE_PRESETS.find((p) => p.id === nextPreset);
+    if (!found) return;
+    setCustomMinPrice(found.min !== null ? String(found.min) : '');
+    setCustomMaxPrice(found.max !== null ? String(found.max) : '');
+  };
+
+  const handleCustomPriceChange = (nextMin: string, nextMax: string) => {
+    setCustomMinPrice(nextMin);
+    setCustomMaxPrice(nextMax);
+    const minVal = parseMinFilter(nextMin);
+    const maxVal = parseMinFilter(nextMax);
+    if (
+      (minVal === null || minVal <= PRICE_SLIDER_MIN) &&
+      (maxVal === null || maxVal >= PRICE_SLIDER_MAX) &&
+      nextMin.trim() === '' &&
+      nextMax.trim() === ''
+    ) {
+      setPricePreset('All');
+    } else {
+      setPricePreset('custom');
+    }
+  };
+
   const popupFilterCount =
-    (bracketFilter !== 'All' ? 1 : 0) +
+    (hasPriceFilter ? 1 : 0) +
     (powertrainFilter !== 'All' ? 1 : 0) +
     (transmissionFilter !== 'All' ? 1 : 0) +
     (minTotalVal !== null ? 1 : 0) +
@@ -369,7 +511,9 @@ export const DashboardView: React.FC = () => {
     searchQuery.trim() !== '';
 
   const clearPopupFilters = () => {
-    setBracketFilter('All');
+    setPricePreset('All');
+    setCustomMinPrice('');
+    setCustomMaxPrice('');
     setPowertrainFilter('All');
     setTransmissionFilter('All');
     setMinTotal('');
@@ -438,6 +582,13 @@ export const DashboardView: React.FC = () => {
               <div className="text-xs text-slate-300 truncate">
                 {activePresetName} · {filteredVariants.length} variants
               </div>
+              <button
+                type="button"
+                onClick={() => navigate({ view: 'reference' })}
+                className="text-[11px] font-medium text-slate-400 hover:text-white underline underline-offset-2 cursor-pointer transition-colors"
+              >
+                Scoring Reference
+              </button>
             </div>
 
             <div className="space-y-1 sm:border-l sm:border-slate-800 sm:pl-5">
@@ -678,27 +829,145 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Price Bracket */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="filter-price-bracket"
-                          className="block text-[11px] font-semibold text-slate-700"
-                        >
-                          Price Bracket (On-Road)
-                        </label>
+                      {/* Price Bracket & Custom Range */}
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="filter-price-bracket"
+                            className="block text-[11px] font-semibold text-slate-700"
+                          >
+                            Price Bracket (On-Road)
+                          </label>
+                          {hasPriceFilter && (
+                            <span className="font-mono tabular-nums text-[10px] font-semibold text-slate-900">
+                              {formatPriceFilterLabel(pricePreset, customMinPrice, customMaxPrice)}
+                            </span>
+                          )}
+                        </div>
                         <select
                           id="filter-price-bracket"
-                          value={bracketFilter}
-                          onChange={(e) => setBracketFilter(e.target.value as 'All' | PriceBracket)}
+                          value={pricePreset}
+                          onChange={(e) => handleSelectPricePreset(e.target.value as PricePresetId)}
                           className="w-full px-2.5 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900 cursor-pointer"
                         >
-                          <option value="All">All Price Brackets</option>
-                          {PRICE_BRACKETS.map((b) => (
-                            <option key={b} value={b}>
-                              {b === 'Under 7L' ? 'Under ₹7L' : `₹${b}`}
+                          {PRICE_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
                             </option>
                           ))}
+                          {pricePreset === 'custom' && (
+                            <option value="custom">
+                              Custom ({formatPriceFilterLabel('custom', customMinPrice, customMaxPrice)})
+                            </option>
+                          )}
                         </select>
+
+                        {/* Custom Range Selector (4L – 50L) */}
+                        <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-2">
+                          <div className="flex items-center justify-between text-[10px] font-medium text-slate-500">
+                            <span>Custom Range (₹4L – ₹50L)</span>
+                            <span className="font-mono tabular-nums text-slate-700">
+                              ₹{Math.min(sliderMinValue, sliderMaxValue)}L – ₹
+                              {Math.max(sliderMinValue, sliderMaxValue)}L
+                            </span>
+                          </div>
+
+                          {/* Dual Range Slider */}
+                          <div className="relative h-5 flex items-center select-none">
+                            <div className="absolute inset-x-0 h-1.5 bg-slate-200 rounded-full" />
+                            <div
+                              className="absolute h-1.5 bg-slate-900 rounded-full"
+                              style={{
+                                left: `${sliderLowPct}%`,
+                                width: `${Math.max(0, sliderHighPct - sliderLowPct)}%`,
+                              }}
+                            />
+                            <input
+                              type="range"
+                              aria-label="Minimum price slider in Lakhs"
+                              min={PRICE_SLIDER_MIN}
+                              max={PRICE_SLIDER_MAX}
+                              step={0.5}
+                              value={sliderMinValue}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                const clamped = Math.min(val, sliderMaxValue);
+                                handleCustomPriceChange(
+                                  clamped <= PRICE_SLIDER_MIN && sliderMaxValue >= PRICE_SLIDER_MAX
+                                    ? ''
+                                    : String(clamped),
+                                  sliderMaxValue >= PRICE_SLIDER_MAX && customMaxPrice.trim() === ''
+                                    ? ''
+                                    : String(sliderMaxValue)
+                                );
+                              }}
+                              className="absolute inset-x-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-slate-900 [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-slate-900 [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:cursor-pointer"
+                            />
+                            <input
+                              type="range"
+                              aria-label="Maximum price slider in Lakhs"
+                              min={PRICE_SLIDER_MIN}
+                              max={PRICE_SLIDER_MAX}
+                              step={0.5}
+                              value={sliderMaxValue}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                const clamped = Math.max(val, sliderMinValue);
+                                handleCustomPriceChange(
+                                  sliderMinValue <= PRICE_SLIDER_MIN && customMinPrice.trim() === ''
+                                    ? ''
+                                    : String(sliderMinValue),
+                                  clamped >= PRICE_SLIDER_MAX && sliderMinValue <= PRICE_SLIDER_MIN
+                                    ? ''
+                                    : String(clamped)
+                                );
+                              }}
+                              className="absolute inset-x-0 w-full appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-slate-900 [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-slate-900 [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:cursor-pointer"
+                            />
+                          </div>
+
+                          {/* Free-text numeric min/max inputs */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="relative">
+                              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">
+                                Min ₹
+                              </span>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min={PRICE_SLIDER_MIN}
+                                max={PRICE_SLIDER_MAX}
+                                step="0.5"
+                                value={customMinPrice}
+                                onChange={(e) => handleCustomPriceChange(e.target.value, customMaxPrice)}
+                                placeholder="4"
+                                className="w-full pl-11 pr-5 py-1 text-xs font-mono tabular-nums text-slate-800 bg-white border border-slate-200 rounded focus:outline-none focus:border-slate-900"
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">
+                                L
+                              </span>
+                            </div>
+                            <div className="relative">
+                              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">
+                                Max ₹
+                              </span>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min={PRICE_SLIDER_MIN}
+                                max={PRICE_SLIDER_MAX}
+                                step="0.5"
+                                value={customMaxPrice}
+                                onChange={(e) => handleCustomPriceChange(customMinPrice, e.target.value)}
+                                placeholder="50"
+                                className="w-full pl-11 pr-5 py-1 text-xs font-mono tabular-nums text-slate-800 bg-white border border-slate-200 rounded focus:outline-none focus:border-slate-900"
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none">
+                                L
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Powertrain */}
@@ -980,13 +1249,13 @@ export const DashboardView: React.FC = () => {
 
               {(popupFilterCount > 0 || hasActiveFilters) && (
                 <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                  {bracketFilter !== 'All' && (
+                  {hasPriceFilter && (
                     <button
                       type="button"
-                      onClick={() => setBracketFilter('All')}
+                      onClick={() => handleSelectPricePreset('All')}
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
                     >
-                      <span>{bracketFilter === 'Under 7L' ? 'Under ₹7L' : `₹${bracketFilter}`}</span>
+                      <span>{formatPriceFilterLabel(pricePreset, customMinPrice, customMaxPrice)}</span>
                       <X className="w-3 h-3" />
                     </button>
                   )}
@@ -1205,6 +1474,35 @@ export const DashboardView: React.FC = () => {
                                   Auto
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleCompare(sv.variant.id);
+                                }}
+                                aria-label={
+                                  compareIds.includes(sv.variant.id)
+                                    ? `Remove ${sv.variant.fullName} from comparison`
+                                    : `Add ${sv.variant.fullName} to comparison`
+                                }
+                                className={`ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
+                                  compareIds.includes(sv.variant.id)
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                    : 'bg-white border-slate-200 text-slate-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:border-slate-400 hover:text-slate-900'
+                                }`}
+                              >
+                                {compareIds.includes(sv.variant.id) ? (
+                                  <>
+                                    <Check className="w-3 h-3" aria-hidden="true" />
+                                    Comparing
+                                  </>
+                                ) : (
+                                  <>
+                                    <GitCompare className="w-3 h-3" aria-hidden="true" />
+                                    Compare
+                                  </>
+                                )}
+                              </button>
                             </div>
                             <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                               <span>{sv.car.primarySegment}</span>

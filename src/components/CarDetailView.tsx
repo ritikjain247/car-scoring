@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BadgeCheck, ChevronRight } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Check, ChevronRight, GitCompare } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 import { CORE_META } from '../engine/scoring';
 
@@ -8,7 +8,7 @@ interface CarDetailViewProps {
 }
 
 export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
-  const { carSummariesById, navigate, weights } = useScoring();
+  const { carSummariesById, navigate, weights, compareIds, toggleCompare } = useScoring();
   const [sortBy, setSortBy] = useState<'price' | 'score' | 'vfm' | 'trend'>('score');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'verified' | 'auto'>('all');
 
@@ -646,6 +646,30 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
                         ) : (
                           <span className="text-[11px] font-normal text-slate-400">Auto</span>
                         )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCompare(sv.variant.id);
+                          }}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
+                            compareIds.includes(sv.variant.id)
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400 hover:text-slate-900'
+                          }`}
+                        >
+                          {compareIds.includes(sv.variant.id) ? (
+                            <>
+                              <Check className="w-3 h-3" aria-hidden="true" />
+                              Comparing
+                            </>
+                          ) : (
+                            <>
+                              <GitCompare className="w-3 h-3" aria-hidden="true" />
+                              Compare
+                            </>
+                          )}
+                        </button>
                         {isBestTotal && (
                           <span className="text-[11px] font-medium text-emerald-700">
                             · Highest Score

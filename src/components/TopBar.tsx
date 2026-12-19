@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookmarkPlus, Menu, X } from 'lucide-react';
+import { Menu, Sliders, X } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 
 export const TopBar: React.FC = () => {
@@ -10,6 +10,7 @@ export const TopBar: React.FC = () => {
     savePresetModalOpen,
     setSavePresetModalOpen,
     weights,
+    compareIds,
   } = useScoring();
 
   const [presetName, setPresetName] = useState('');
@@ -17,7 +18,10 @@ export const TopBar: React.FC = () => {
 
   const isDashboard = route.view === 'dashboard';
   const isVehicles = route.view === 'vehicles' || route.view === 'car' || route.view === 'variant';
-  const isReference = route.view === 'reference';
+  const isCompare = route.view === 'compare';
+  const isIngest = route.view === 'ingest';
+  const isVerify = route.view === 'verify';
+  const isAdmin = route.view === 'admin';
 
   const handleSaveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,10 +30,44 @@ export const TopBar: React.FC = () => {
     setPresetName('');
   };
 
+  const navLinks: {
+    label: string;
+    active: boolean;
+    badge?: string;
+    onClick: () => void;
+  }[] = [
+    {
+      label: 'Dashboard',
+      active: isDashboard,
+      onClick: () => navigate({ view: 'dashboard' }),
+    },
+    {
+      label: 'Vehicles',
+      active: isVehicles,
+      onClick: () => navigate({ view: 'vehicles' }),
+    },
+    {
+      label: 'Compare',
+      active: isCompare,
+      badge: compareIds.length > 0 ? String(compareIds.length) : undefined,
+      onClick: () => navigate({ view: 'compare', ids: compareIds.length > 0 ? compareIds : undefined }),
+    },
+    {
+      label: 'Ingest',
+      active: isIngest,
+      onClick: () => navigate({ view: 'ingest' }),
+    },
+    {
+      label: 'Verify',
+      active: isVerify,
+      onClick: () => navigate({ view: 'verify' }),
+    },
+  ];
+
   return (
     <>
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
           {/* Zone 1: Single-element Brand wordmark */}
           <button
             type="button"
@@ -39,52 +77,42 @@ export const TopBar: React.FC = () => {
             AutoMetric
           </button>
 
-          {/* Zone 2: Clean single-line text navigation links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'dashboard' })}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                isDashboard
-                  ? 'border-slate-900 text-slate-900 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'vehicles' })}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                isVehicles
-                  ? 'border-slate-900 text-slate-900 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Vehicles
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ view: 'reference' })}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-                isReference
-                  ? 'border-slate-900 text-slate-900 font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Scoring Reference
-            </button>
+          {/* Zone 2: Five clean single-line text navigation links */}
+          <nav className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-medium" aria-label="Main navigation">
+            {navLinks.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.onClick}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+                  item.active
+                    ? 'border-slate-900 text-slate-900 font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                    ({item.badge})
+                  </span>
+                )}
+              </button>
+            ))}
           </nav>
 
-          {/* Zone 3: Primary action + Mobile nav toggle */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zone 3: Single Admin primary button + Mobile menu toggle */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setSavePresetModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              onClick={() => navigate({ view: 'admin' })}
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+                isAdmin
+                  ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                  : 'bg-slate-900 text-white hover:bg-slate-800'
+              }`}
             >
-              <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              Save Preset
+              <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
+              Admin
             </button>
             <button
               type="button"
@@ -99,31 +127,27 @@ export const TopBar: React.FC = () => {
 
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 flex items-center gap-5 text-sm font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                navigate({ view: 'dashboard' });
-                setMobileMenuOpen(false);
-              }}
-              className={`whitespace-nowrap cursor-pointer ${
-                isDashboard ? 'text-slate-900 font-semibold' : 'text-slate-600'
-              }`}
-            >
-              Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                navigate({ view: 'vehicles' });
-                setMobileMenuOpen(false);
-              }}
-              className={`whitespace-nowrap cursor-pointer ${
-                isVehicles ? 'text-slate-900 font-semibold' : 'text-slate-600'
-              }`}
-            >
-              Vehicles
-            </button>
+          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-sm font-medium">
+            {navLinks.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  item.onClick();
+                  setMobileMenuOpen(false);
+                }}
+                className={`inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+                  item.active ? 'text-slate-900 font-semibold' : 'text-slate-600'
+                }`}
+              >
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700">
+                    ({item.badge})
+                  </span>
+                )}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => {
@@ -131,7 +155,7 @@ export const TopBar: React.FC = () => {
                 setMobileMenuOpen(false);
               }}
               className={`whitespace-nowrap cursor-pointer ${
-                isReference ? 'text-slate-900 font-semibold' : 'text-slate-600'
+                route.view === 'reference' ? 'text-slate-900 font-semibold' : 'text-slate-600'
               }`}
             >
               Scoring Reference
@@ -167,7 +191,7 @@ export const TopBar: React.FC = () => {
               <span className="font-mono tabular-nums font-semibold text-slate-900">
                 {weights.pillars.core}:{weights.pillars.mustHave}:{weights.pillars.feelGood}
               </span>{' '}
-              pillar split and all 54 sub-category weights in browser storage.
+              pillar split and all 59 sub-category weights in browser storage.
             </p>
             <form onSubmit={handleSaveSubmit} className="space-y-4">
               <div>

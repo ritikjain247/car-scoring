@@ -444,3 +444,211 @@ export interface ScoredCarSummary {
   bestVfmTrendVariant: ScoredVariant;
   allScoredVariants: ScoredVariant[];
 }
+
+/* ==================== Phase 2 Types ==================== */
+
+export interface RubricTierConfig {
+  transmission: {
+    evHybrid: number;
+    tc: number;
+    cvt: number;
+    wetDct: number;
+    dryDct: number;
+    amt: number;
+    imt: number;
+    mt: number;
+  };
+  infotainment: {
+    screen12: number;
+    screen10: number;
+    screen8_9: number;
+    screenUnder8: number;
+    screenNone: number;
+    laggyPenalty: number;
+    connWireless: number;
+    connWired: number;
+    connBluetooth: number;
+    cluster10Nav: number;
+    cluster7Digital: number;
+    clusterSemiDigital: number;
+    clusterAnalogue: number;
+    audioBranded8Sub: number;
+    audioBranded6_8: number;
+    audioStandard6: number;
+    audioStandard4: number;
+  };
+  wheels: {
+    size18: number;
+    size17: number;
+    size16: number;
+    size15: number;
+    rimAlloy: number;
+    rimStyledSteel: number;
+    rimStandardSteel: number;
+    spareFull: number;
+    spareSpaceSaver: number;
+    spareNoneKit: number;
+    floor: number;
+  };
+  lighting: {
+    headBiLed: number;
+    headSingleLed: number;
+    headHalogenProj: number;
+    headHalogenRef: number;
+    drlLed: number;
+    drlNone: number;
+    tailConnectedLed: number;
+    tailLed: number;
+    tailHalogen: number;
+  };
+  adas: {
+    l2RadarStopGo: number;
+    l2CamOrNoStopGo: number;
+    l1Basic: number;
+    none: number;
+  };
+  electricTailgate: {
+    poweredGesture: number;
+    poweredButton: number;
+    manual: number;
+  };
+  camera360: {
+    surround: number;
+    reverseGuidance: number;
+    reverseOnly: number;
+    none: number;
+  };
+  autoFoldingOrvm: {
+    auto: number;
+    electric: number;
+    none: number;
+  };
+  armrest: {
+    frontRear: number;
+    frontOnly: number;
+    none: number;
+  };
+  epbAutoHold: {
+    both: number;
+    epbOnly: number;
+    none: number;
+  };
+  fogLights: {
+    frontRear: number;
+    frontOnly: number;
+    none: number;
+  };
+  panoramicSunroof: {
+    panoramic: number;
+    standard: number;
+    none: number;
+  };
+  paddleShifter: {
+    both: number;
+    single: number;
+    none: number;
+  };
+  typeCWirelessCharger: {
+    both: number;
+    partial: number;
+    none: number;
+  };
+  electricSeatMemory: {
+    memory: number;
+    electricOnly: number;
+    none: number;
+  };
+  oneTouchWindows: {
+    all: number;
+    driver: number;
+    none: number;
+  };
+  partialDisplay: {
+    autoAcToggle: number;
+    autoAcManual: number;
+    hillStartOnly: number;
+    tpmsIndirect: number;
+    corneringFogAssist: number;
+    driveModesStandard: number;
+    driveModesBasic: number;
+    ventilatedPartial: number;
+    leatheretteSemi: number;
+    ambientMulti: number;
+    ambientSingle: number;
+    ambientBasic: number;
+  };
+}
+
+export interface VariantOverride {
+  status: 'verified' | 'auto';
+  rawOverrides?: Partial<Record<SubCategoryKey, number>>;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface IngestCitation {
+  title: string;
+  url: string;
+}
+
+export interface IngestDraft {
+  id: string;
+  sourceUrl: string;
+  cityHint?: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'draft' | 'published';
+  attachMode: 'existing' | 'new';
+  existingCarId?: string;
+  car: {
+    id: string;
+    name: string;
+    brand: string;
+    primarySegment: Segment;
+    segments: Segment[];
+    bodyStyle: string;
+    groundClearanceMm: number;
+    bootSpaceL: number;
+    seatingCapacity: 5 | 7;
+    ncapRating: string;
+    summary: string;
+    dimensionsMm?: {
+      length: number;
+      width: number;
+      height: number;
+      wheelbase: number;
+    };
+  };
+  variant: {
+    id: string;
+    variantName: string;
+    onRoadPriceLakhs: number;
+    powertrain: Powertrain;
+    powerBhp: number;
+    torqueNm: number;
+    batteryKwh?: number;
+    transmission: Transmission;
+    cylinders?: 3 | 4;
+    dctClutchType?: 'wet' | 'dry';
+  };
+  rawScores: Record<SubCategoryKey, number | null>;
+  rubrics: VariantRubrics;
+  mustHave: MustHaveInputMap;
+  feelGood: FeelGoodInputMap;
+  citations: IngestCitation[];
+  warnings: string[];
+  fetchMethod?: 'direct' | 'direct+search' | 'search-only' | 'manual';
+  extractionNotes?: string;
+}
+
+export interface AdminBackupPayload {
+  version: 1;
+  exportedAt: string;
+  weights: WeightConfig;
+  rubricTiers: RubricTierConfig;
+  variantOverrides: Record<string, VariantOverride>;
+  ingestedModels: CarModel[];
+  ingestedVariants: CarVariant[];
+  ingestDrafts: IngestDraft[];
+}
+

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BadgeCheck, BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BookOpen, Check, ChevronDown, ChevronRight, GitCompare } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 import { CORE_META, FEEL_GOOD_META, MUST_HAVE_META } from '../engine/scoring';
 import { RubricBreakdown } from '../types/car';
@@ -9,7 +9,7 @@ interface VariantDetailViewProps {
 }
 
 export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId }) => {
-  const { scoredVariantsById, carSummariesById, navigate, weights } = useScoring();
+  const { scoredVariantsById, carSummariesById, navigate, weights, compareIds, toggleCompare } = useScoring();
   const [pillarTab, setPillarTab] = useState<'all' | 'core' | 'mustHave' | 'feelGood'>('all');
   const [rubricsOpen, setRubricsOpen] = useState<boolean>(false);
 
@@ -115,26 +115,59 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
           <span className="text-slate-900 font-medium">{variant.variantName}</span>
         </div>
 
-        {siblingVariants.length > 1 && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="sibling-trim-select" className="text-xs text-slate-500">
-              Switch Trim:
-            </label>
-            <select
-              id="sibling-trim-select"
-              value={variant.id}
-              onChange={(e) => navigate({ view: 'variant', variantId: e.target.value })}
-              className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900 cursor-pointer"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => toggleCompare(variant.id)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+              compareIds.includes(variant.id)
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400 hover:text-slate-900'
+            }`}
+          >
+            {compareIds.includes(variant.id) ? (
+              <>
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                In Comparison
+              </>
+            ) : (
+              <>
+                <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
+                + Compare
+              </>
+            )}
+          </button>
+          {!sv.isVerified && (
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'verify', variantId: variant.id })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
             >
-              {siblingVariants.map((sib) => (
-                <option key={sib.variant.id} value={sib.variant.id}>
-                  {sib.variant.variantName} — ₹{sib.variant.onRoadPriceLakhs.toFixed(2)}L (
-                  {sib.totalScore.toFixed(1)})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+              <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              Review &amp; Verify
+            </button>
+          )}
+          {siblingVariants.length > 1 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="sibling-trim-select" className="text-xs text-slate-500">
+                Switch Trim:
+              </label>
+              <select
+                id="sibling-trim-select"
+                value={variant.id}
+                onChange={(e) => navigate({ view: 'variant', variantId: e.target.value })}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900 cursor-pointer"
+              >
+                {siblingVariants.map((sib) => (
+                  <option key={sib.variant.id} value={sib.variant.id}>
+                    {sib.variant.variantName} — ₹{sib.variant.onRoadPriceLakhs.toFixed(2)}L (
+                    {sib.totalScore.toFixed(1)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Dark Slate Variant Score Hero */}
