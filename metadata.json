@@ -1,0 +1,6 @@
+{
+  "name": "AutoMetric — Weighted Car Scoring Studio",
+  "description": "Objective, formula-driven car scoring and comparison workspace evaluating Indian market vehicles across Core mechanicals, Must Have essentials, and Feel Good features.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

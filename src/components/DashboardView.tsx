@@ -1,0 +1,1515 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BadgeCheck,
+  ChevronRight,
+  ListFilter,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { useScoring } from '../context/ScoringContext';
+import { PRICE_BRACKETS } from '../data/carsCatalog';
+import {
+  Powertrain,
+  PriceBracket,
+  ScoredCarSummary,
+  ScoredVariant,
+  Segment,
+  Transmission,
+} from '../types/car';
+import { WeightSidebar } from './WeightSidebar';
+
+type ViewMode = 'variants' | 'cars';
+type SourceFilter = 'all' | 'verified' | 'auto';
+type TransmissionFilter = 'All' | 'auto-ev' | 'manual' | Transmission;
+type SortKey = 'total' | 'core' | 'mustHave' | 'feelGood' | 'price' | 'vfm' | 'vfmTrend';
+
+const SEGMENTS: ('All' | Segment)[] = [
+  'All',
+  'Micro SUV',
+  'Sub-Compact SUV',
+  'Mid-Compact SUV',
+  'EV',
+  '7-Seater',
+  'Sedan',
+  'Hatchback',
+];
+
+const POWERTRAINS: ('All' | Powertrain)[] = [
+  'All',
+  'NA Petrol',
+  'Turbo Petrol',
+  'Diesel',
+  'Strong Hybrid',
+  'CNG',
+  'EV',
+];
+
+const SPECIFIC_TRANSMISSIONS: Transmission[] = [
+  'TC',
+  'CVT',
+  'DCT',
+  'e-CVT',
+  'AMT',
+  'EV',
+  'iMT',
+  'MT',
+];
+
+function matchesTransmissionFilter(tx: Transmission, filter: TransmissionFilter): boolean {
+  if (filter === 'All') return true;
+  if (filter === 'auto-ev') return tx !== 'MT' && tx !== 'iMT';
+  if (filter === 'manual') return tx === 'MT' || tx === 'iMT';
+  return tx === filter;
+}
+
+function transmissionFilterLabel(filter: TransmissionFilter): string {
+  if (filter === 'auto-ev') return 'Auto / EV';
+  if (filter === 'manual') return 'Manual / iMT';
+  return filter;
+}
+
+function parseMinFilter(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === '-' || trimmed === '+') return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatMinTrend(val: number): string {
+  return val > 0 ? `+${val}` : `${val}`;
+}
+
+function scoreTextClass(score: number): string {
+  if (score >= 82) return 'text-emerald-700';
+  if (score >= 68) return 'text-slate-900';
+  if (score >= 55) return 'text-amber-700';
+  return 'text-red-700';
+}
+
+function trendTextClass(delta: number): string {
+  if (delta >= 3) return 'text-emerald-700';
+  if (delta <= -3) return 'text-red-700';
+  return 'text-slate-700';
+}
+
+function formatTrendDelta(delta: number): string {
+  const fixed = delta.toFixed(1);
+  return delta > 0 ? `+${fixed}` : fixed;
+}
+
+export const DashboardView: React.FC = () => {
+  const { scoredVariants, carSummaries, weights, activePresetId, allPresets, navigate } =
+    useScoring();
+
+  const [viewMode, setViewMode] = useState<ViewMode>('variants');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('verified');
+  const [segmentFilter, setSegmentFilter] = useState<'All' | Segment>('All');
+  const [bracketFilter, setBracketFilter] = useState<'All' | PriceBracket>('All');
+  const [powertrainFilter, setPowertrainFilter] = useState<'All' | Powertrain>('All');
+  const [transmissionFilter, setTransmissionFilter] = useState<TransmissionFilter>('All');
+  const [minTotal, setMinTotal] = useState<string>('');
+  const [minCore, setMinCore] = useState<string>('');
+  const [minMustHave, setMinMustHave] = useState<string>('');
+  const [minFeelGood, setMinFeelGood] = useState<string>('');
+  const [minVfmTrend, setMinVfmTrend] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortKey, setSortKey] = useState<SortKey>('total');
+  const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [mobileWeightsOpen, setMobileWeightsOpen] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (filtersRef.current && !filtersRef.current.contains(e.target as Node)) {
+        setFiltersOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFiltersOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [filtersOpen]);
+
+  const sourceCounts = useMemo(() => {
+    const verified = scoredVariants.filter((sv) => sv.isVerified).length;
+    return {
+      all: scoredVariants.length,
+      verified,
+      auto: scoredVariants.length - verified,
+    };
+  }, [scoredVariants]);
+
+  const activePresetName = useMemo(() => {
+    if (!activePresetId) return 'Custom Configuration';
+    return allPresets.find((p) => p.id === activePresetId)?.name ?? 'Custom Configuration';
+  }, [activePresetId, allPresets]);
+
+  const pillarSum = weights.pillars.core + weights.pillars.mustHave + weights.pillars.feelGood;
+  const wCore = pillarSum > 0 ? weights.pillars.core / pillarSum : 0.7;
+  const wMust = pillarSum > 0 ? weights.pillars.mustHave / pillarSum : 0.2;
+  const wFeel = pillarSum > 0 ? weights.pillars.feelGood / pillarSum : 0.1;
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortKey(key);
+      setSortAsc(key === 'price'); // Price defaults low-to-high; scores default high-to-low
+    }
+  };
+
+  const filteredVariants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = scoredVariants.filter((sv) => {
+      if (sourceFilter === 'verified' && !sv.isVerified) return false;
+      if (sourceFilter === 'auto' && sv.isVerified) return false;
+      if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
+      if (bracketFilter !== 'All' && sv.variant.priceBracket !== bracketFilter) return false;
+      if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
+      if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) return false;
+      const totalThreshold = parseMinFilter(minTotal);
+      if (totalThreshold !== null && sv.totalScore < totalThreshold) return false;
+      const coreThreshold = parseMinFilter(minCore);
+      if (coreThreshold !== null && sv.corePct < coreThreshold) return false;
+      const mustThreshold = parseMinFilter(minMustHave);
+      if (mustThreshold !== null && sv.mustHavePct < mustThreshold) return false;
+      const feelThreshold = parseMinFilter(minFeelGood);
+      if (feelThreshold !== null && sv.feelGoodPct < feelThreshold) return false;
+      const trendThreshold = parseMinFilter(minVfmTrend);
+      if (trendThreshold !== null && sv.vfmTrendScore < trendThreshold) return false;
+      if (q) {
+        const hay = `${sv.car.brand} ${sv.car.name} ${sv.variant.variantName} ${sv.variant.powertrain} ${sv.variant.transmission}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      let diff = 0;
+      switch (sortKey) {
+        case 'total':
+          diff = a.totalScore - b.totalScore;
+          break;
+        case 'core':
+          diff = a.corePct - b.corePct;
+          break;
+        case 'mustHave':
+          diff = a.mustHavePct - b.mustHavePct;
+          break;
+        case 'feelGood':
+          diff = a.feelGoodPct - b.feelGoodPct;
+          break;
+        case 'price':
+          diff = a.variant.onRoadPriceLakhs - b.variant.onRoadPriceLakhs;
+          break;
+        case 'vfm':
+          diff = a.vfmRatio - b.vfmRatio;
+          break;
+        case 'vfmTrend':
+          diff = a.vfmTrendScore - b.vfmTrendScore;
+          break;
+      }
+      return sortAsc ? diff : -diff;
+    });
+  }, [
+    scoredVariants,
+    sourceFilter,
+    segmentFilter,
+    bracketFilter,
+    powertrainFilter,
+    transmissionFilter,
+    minTotal,
+    minCore,
+    minMustHave,
+    minFeelGood,
+    minVfmTrend,
+    searchQuery,
+    sortKey,
+    sortAsc,
+  ]);
+
+  const filteredCars = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = carSummaries
+      .map((cs) => {
+        const matching = cs.allScoredVariants.filter((sv) => {
+          if (sourceFilter === 'verified' && !sv.isVerified) return false;
+          if (sourceFilter === 'auto' && sv.isVerified) return false;
+          if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
+          if (bracketFilter !== 'All' && sv.variant.priceBracket !== bracketFilter) return false;
+          if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
+          if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) {
+            return false;
+          }
+          const totalThreshold = parseMinFilter(minTotal);
+          if (totalThreshold !== null && sv.totalScore < totalThreshold) return false;
+          const coreThreshold = parseMinFilter(minCore);
+          if (coreThreshold !== null && sv.corePct < coreThreshold) return false;
+          const mustThreshold = parseMinFilter(minMustHave);
+          if (mustThreshold !== null && sv.mustHavePct < mustThreshold) return false;
+          const feelThreshold = parseMinFilter(minFeelGood);
+          if (feelThreshold !== null && sv.feelGoodPct < feelThreshold) return false;
+          const trendThreshold = parseMinFilter(minVfmTrend);
+          if (trendThreshold !== null && sv.vfmTrendScore < trendThreshold) return false;
+          if (q) {
+            const hay = `${sv.car.brand} ${sv.car.name} ${sv.variant.variantName}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        if (matching.length === 0) return null;
+        const byTotal = [...matching].sort((a, b) => b.totalScore - a.totalScore);
+        const byVfm = [...matching].sort((a, b) => b.vfmRatio - a.vfmRatio);
+        const byTrend = [...matching].sort((a, b) => b.vfmTrendScore - a.vfmTrendScore);
+        const matchedVerifiedCount = matching.filter((m) => m.isVerified).length;
+        return {
+          ...cs,
+          variantCount: matching.length,
+          verifiedVariantCount: matchedVerifiedCount,
+          hasVerified: matchedVerifiedCount > 0,
+          topVariant: byTotal[0],
+          bestVfmVariant: byVfm[0],
+          bestVfmTrendVariant: byTrend[0],
+          minPriceLakhs: Math.min(...matching.map((m) => m.variant.onRoadPriceLakhs)),
+          maxPriceLakhs: Math.max(...matching.map((m) => m.variant.onRoadPriceLakhs)),
+        } as ScoredCarSummary;
+      })
+      .filter((item): item is ScoredCarSummary => item !== null);
+
+    return list.sort((a, b) => {
+      let diff = 0;
+      switch (sortKey) {
+        case 'total':
+          diff = a.topVariant.totalScore - b.topVariant.totalScore;
+          break;
+        case 'core':
+          diff = a.topVariant.corePct - b.topVariant.corePct;
+          break;
+        case 'mustHave':
+          diff = a.topVariant.mustHavePct - b.topVariant.mustHavePct;
+          break;
+        case 'feelGood':
+          diff = a.topVariant.feelGoodPct - b.topVariant.feelGoodPct;
+          break;
+        case 'price':
+          diff = a.minPriceLakhs - b.minPriceLakhs;
+          break;
+        case 'vfm':
+          diff = a.bestVfmVariant.vfmRatio - b.bestVfmVariant.vfmRatio;
+          break;
+        case 'vfmTrend':
+          diff = a.bestVfmTrendVariant.vfmTrendScore - b.bestVfmTrendVariant.vfmTrendScore;
+          break;
+      }
+      return sortAsc ? diff : -diff;
+    });
+  }, [
+    carSummaries,
+    sourceFilter,
+    segmentFilter,
+    bracketFilter,
+    powertrainFilter,
+    transmissionFilter,
+    minTotal,
+    minCore,
+    minMustHave,
+    minFeelGood,
+    minVfmTrend,
+    searchQuery,
+    sortKey,
+    sortAsc,
+  ]);
+
+  const topOverall: ScoredVariant | null = useMemo(() => {
+    if (filteredVariants.length === 0) return null;
+    return [...filteredVariants].sort((a, b) => b.totalScore - a.totalScore)[0];
+  }, [filteredVariants]);
+
+  const topVfm: ScoredVariant | null = useMemo(() => {
+    if (filteredVariants.length === 0) return null;
+    return [...filteredVariants].sort((a, b) => b.vfmRatio - a.vfmRatio)[0];
+  }, [filteredVariants]);
+
+  const topVfmTrend: ScoredVariant | null = useMemo(() => {
+    if (filteredVariants.length === 0) return null;
+    return [...filteredVariants].sort((a, b) => b.vfmTrendScore - a.vfmTrendScore)[0];
+  }, [filteredVariants]);
+
+  const minTotalVal = parseMinFilter(minTotal);
+  const minCoreVal = parseMinFilter(minCore);
+  const minMustHaveVal = parseMinFilter(minMustHave);
+  const minFeelGoodVal = parseMinFilter(minFeelGood);
+  const minVfmTrendVal = parseMinFilter(minVfmTrend);
+
+  const popupFilterCount =
+    (bracketFilter !== 'All' ? 1 : 0) +
+    (powertrainFilter !== 'All' ? 1 : 0) +
+    (transmissionFilter !== 'All' ? 1 : 0) +
+    (minTotalVal !== null ? 1 : 0) +
+    (minCoreVal !== null ? 1 : 0) +
+    (minMustHaveVal !== null ? 1 : 0) +
+    (minFeelGoodVal !== null ? 1 : 0) +
+    (minVfmTrendVal !== null ? 1 : 0);
+
+  const hasActiveFilters =
+    sourceFilter !== 'verified' ||
+    segmentFilter !== 'All' ||
+    popupFilterCount > 0 ||
+    searchQuery.trim() !== '';
+
+  const clearPopupFilters = () => {
+    setBracketFilter('All');
+    setPowertrainFilter('All');
+    setTransmissionFilter('All');
+    setMinTotal('');
+    setMinCore('');
+    setMinMustHave('');
+    setMinFeelGood('');
+    setMinVfmTrend('');
+  };
+
+  const clearFilters = () => {
+    setSourceFilter('verified');
+    setSegmentFilter('All');
+    clearPopupFilters();
+    setSearchQuery('');
+  };
+
+  const renderSortIcon = (key: SortKey) => {
+    if (sortKey !== key) return <ArrowUpDown className="w-3 h-3 text-slate-400" />;
+    return sortAsc ? (
+      <ArrowUp className="w-3 h-3 text-slate-900" />
+    ) : (
+      <ArrowDown className="w-3 h-3 text-slate-900" />
+    );
+  };
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+      <div className="flex flex-col lg:flex-row items-start gap-6">
+        {/* Desktop Left Sidebar */}
+        <div className="hidden lg:block">
+          <WeightSidebar />
+        </div>
+
+        {/* Mobile Weights Slide-Over Drawer */}
+        {mobileWeightsOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-slate-900/40"
+              onClick={() => setMobileWeightsOpen(false)}
+            />
+            <div className="relative z-10 w-full max-w-xs bg-white h-full overflow-y-auto p-4 shadow-xl">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-bold text-slate-900">Scoring Weights</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileWeightsOpen(false)}
+                  className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <WeightSidebar />
+            </div>
+          </div>
+        )}
+
+        {/* Main Ranking Section */}
+        <main className="flex-1 min-w-0 w-full space-y-5">
+          {/* Dark Accent Summary Strip */}
+          <section className="bg-slate-900 text-white rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div className="space-y-1">
+              <div className="text-xs text-slate-400">Active Model &amp; Scope</div>
+              <div className="font-mono tabular-nums text-2xl font-bold tracking-tight">
+                {weights.pillars.core} / {weights.pillars.mustHave} / {weights.pillars.feelGood}
+              </div>
+              <div className="text-xs text-slate-300 truncate">
+                {activePresetName} · {filteredVariants.length} variants
+              </div>
+            </div>
+
+            <div className="space-y-1 sm:border-l sm:border-slate-800 sm:pl-5">
+              <div className="text-xs text-slate-400">Top Overall Score</div>
+              {topOverall ? (
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'variant', variantId: topOverall.variant.id })}
+                  className="text-left group cursor-pointer w-full"
+                >
+                  <div className="font-mono tabular-nums text-2xl font-bold tracking-tight text-emerald-400">
+                    {topOverall.totalScore.toFixed(1)}
+                    <span className="text-sm font-normal text-slate-400"> / 100</span>
+                  </div>
+                  <div className="text-xs text-slate-200 group-hover:underline truncate">
+                    {topOverall.car.brand} {topOverall.variant.fullName} · ₹
+                    {topOverall.variant.onRoadPriceLakhs.toFixed(2)}L
+                  </div>
+                </button>
+              ) : (
+                <div className="text-sm text-slate-400 pt-1">No matching variants</div>
+              )}
+            </div>
+
+            <div className="space-y-1 xl:border-l xl:border-slate-800 xl:pl-5">
+              <div className="text-xs text-slate-400">Top VFM % (5.0 pts/₹L = 100%)</div>
+              {topVfm ? (
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'variant', variantId: topVfm.variant.id })}
+                  className="text-left group cursor-pointer w-full"
+                >
+                  <div className="font-mono tabular-nums text-2xl font-bold tracking-tight text-sky-400">
+                    {topVfm.vfmIndex.toFixed(0)}%
+                    <span className="text-sm font-normal text-slate-400">
+                      {' '}
+                      · {topVfm.vfmRatio.toFixed(2)}/₹L
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-200 group-hover:underline truncate">
+                    {topVfm.car.brand} {topVfm.variant.fullName} · ₹
+                    {topVfm.variant.onRoadPriceLakhs.toFixed(2)}L
+                  </div>
+                </button>
+              ) : (
+                <div className="text-sm text-slate-400 pt-1">No matching variants</div>
+              )}
+            </div>
+
+            <div className="space-y-1 sm:border-l sm:border-slate-800 sm:pl-5">
+              <div className="text-xs text-slate-400">Top VFM Trend (vs. Price)</div>
+              {topVfmTrend ? (
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'variant', variantId: topVfmTrend.variant.id })}
+                  className="text-left group cursor-pointer w-full"
+                >
+                  <div className="font-mono tabular-nums text-2xl font-bold tracking-tight text-amber-300">
+                    {formatTrendDelta(topVfmTrend.vfmTrendScore)}
+                    <span className="text-sm font-normal text-slate-400"> pts vs trend</span>
+                  </div>
+                  <div className="text-xs text-slate-200 group-hover:underline truncate">
+                    {topVfmTrend.car.brand} {topVfmTrend.variant.fullName} · Exp{' '}
+                    {topVfmTrend.expectedScore.toFixed(1)}
+                  </div>
+                </button>
+              ) : (
+                <div className="text-sm text-slate-400 pt-1">No matching variants</div>
+              )}
+            </div>
+          </section>
+
+          {/* Controls & Filters Toolbar */}
+          <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
+            {/* Primary Row: Toggles + Search + Filters Popover */}
+            <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+              {/* Left: View Mode + Source Toggle + Mobile Weights */}
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+                <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('variants')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      viewMode === 'variants'
+                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All Variants
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('cars')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      viewMode === 'cars'
+                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Car Models
+                  </button>
+                </div>
+
+                <div
+                  className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0"
+                  role="group"
+                  aria-label="Filter by data source"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSourceFilter('verified')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      sourceFilter === 'verified'
+                        ? 'bg-white text-emerald-800 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    Verified{' '}
+                    <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                      ({sourceCounts.verified})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSourceFilter('auto')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      sourceFilter === 'auto'
+                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Auto{' '}
+                    <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                      ({sourceCounts.auto})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSourceFilter('all')}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      sourceFilter === 'all'
+                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All{' '}
+                    <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                      ({sourceCounts.all})
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileWeightsOpen(true)}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Weights
+                </button>
+              </div>
+
+              {/* Right: Search + Filters Popover Trigger */}
+              <div className="flex items-center gap-2 flex-1 min-w-[200px] justify-end">
+                <div className="relative flex-1 min-w-[140px] max-w-xs">
+                  <Search
+                    className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search car, brand, variant..."
+                    className="w-full pl-8 pr-7 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Filters Popover */}
+                <div className="relative shrink-0" ref={filtersRef}>
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen((prev) => !prev)}
+                    aria-expanded={filtersOpen}
+                    aria-haspopup="dialog"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      popupFilterCount > 0 || filtersOpen
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <ListFilter className="w-3.5 h-3.5 shrink-0" />
+                    <span>Filters</span>
+                    {popupFilterCount > 0 && (
+                      <span className="font-mono tabular-nums text-[11px] leading-none bg-white/20 px-1.5 py-0.5 rounded">
+                        {popupFilterCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {filtersOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Filter vehicles"
+                      className="absolute right-0 top-full mt-2 w-[320px] sm:w-[376px] max-h-[80vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-40 p-4 space-y-4"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <span className="text-xs font-bold text-slate-900">Filter Vehicles</span>
+                        <div className="flex items-center gap-2">
+                          {popupFilterCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={clearPopupFilters}
+                              className="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setFiltersOpen(false)}
+                            aria-label="Close filters"
+                            className="p-1 text-slate-400 hover:text-slate-800 rounded-md cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Price Bracket */}
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="filter-price-bracket"
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Price Bracket (On-Road)
+                        </label>
+                        <select
+                          id="filter-price-bracket"
+                          value={bracketFilter}
+                          onChange={(e) => setBracketFilter(e.target.value as 'All' | PriceBracket)}
+                          className="w-full px-2.5 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900 cursor-pointer"
+                        >
+                          <option value="All">All Price Brackets</option>
+                          {PRICE_BRACKETS.map((b) => (
+                            <option key={b} value={b}>
+                              {b === 'Under 7L' ? 'Under ₹7L' : `₹${b}`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Powertrain */}
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="filter-powertrain"
+                          className="block text-[11px] font-semibold text-slate-700"
+                        >
+                          Powertrain
+                        </label>
+                        <select
+                          id="filter-powertrain"
+                          value={powertrainFilter}
+                          onChange={(e) =>
+                            setPowertrainFilter(e.target.value as 'All' | Powertrain)
+                          }
+                          className="w-full px-2.5 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900 cursor-pointer"
+                        >
+                          {POWERTRAINS.map((pt) => (
+                            <option key={pt} value={pt}>
+                              {pt === 'All' ? 'All Powertrains' : pt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Gearbox / Transmission */}
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-semibold text-slate-700">
+                          Gearbox / Transmission
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200">
+                          {(
+                            [
+                              { id: 'All', label: 'All' },
+                              { id: 'auto-ev', label: 'Auto / EV' },
+                              { id: 'manual', label: 'Manual' },
+                            ] as { id: TransmissionFilter; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setTransmissionFilter(opt.id)}
+                              className={`py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                                transmissionFilter === opt.id
+                                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {SPECIFIC_TRANSMISSIONS.map((tx) => (
+                            <button
+                              key={tx}
+                              type="button"
+                              onClick={() =>
+                                setTransmissionFilter(transmissionFilter === tx ? 'All' : tx)
+                              }
+                              className={`py-1.5 text-[11px] font-mono font-medium rounded-md border transition-colors cursor-pointer ${
+                                transmissionFilter === tx
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {tx}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Minimum Scores & VFM Trend */}
+                      <div className="space-y-3 pt-3 border-t border-slate-100">
+                        <div className="text-[11px] font-semibold text-slate-700">
+                          Minimum Scores &amp; VFM Trend
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="filter-min-total"
+                              className="block text-[11px] text-slate-500"
+                            >
+                              Total Score (/100)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                ≥
+                              </span>
+                              <input
+                                id="filter-min-total"
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={minTotal}
+                                onChange={(e) => setMinTotal(e.target.value)}
+                                placeholder="Any"
+                                className="w-full pl-6 pr-2 py-1.5 text-xs font-mono tabular-nums text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="filter-min-core"
+                              className="block text-[11px] text-slate-500"
+                            >
+                              Core %
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                ≥
+                              </span>
+                              <input
+                                id="filter-min-core"
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={minCore}
+                                onChange={(e) => setMinCore(e.target.value)}
+                                placeholder="Any"
+                                className="w-full pl-6 pr-6 py-1.5 text-xs font-mono tabular-nums text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900"
+                              />
+                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                %
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="filter-min-must"
+                              className="block text-[11px] text-slate-500"
+                            >
+                              Must Have %
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                ≥
+                              </span>
+                              <input
+                                id="filter-min-must"
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={minMustHave}
+                                onChange={(e) => setMinMustHave(e.target.value)}
+                                placeholder="Any"
+                                className="w-full pl-6 pr-6 py-1.5 text-xs font-mono tabular-nums text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900"
+                              />
+                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                %
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="filter-min-feel"
+                              className="block text-[11px] text-slate-500"
+                            >
+                              Feel Good %
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                ≥
+                              </span>
+                              <input
+                                id="filter-min-feel"
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={minFeelGood}
+                                onChange={(e) => setMinFeelGood(e.target.value)}
+                                placeholder="Any"
+                                className="w-full pl-6 pr-6 py-1.5 text-xs font-mono tabular-nums text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900"
+                              />
+                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                %
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="filter-min-vfm-trend"
+                            className="block text-[11px] text-slate-500"
+                          >
+                            VFM Trend (pts vs. price trendline)
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <div className="relative flex-1">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
+                                ≥
+                              </span>
+                              <input
+                                id="filter-min-vfm-trend"
+                                type="number"
+                                step={0.5}
+                                value={minVfmTrend}
+                                onChange={(e) => setMinVfmTrend(e.target.value)}
+                                placeholder="Any"
+                                className="w-full pl-6 pr-2 py-1.5 text-xs font-mono tabular-nums text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {[
+                                { value: '0', label: '≥ 0' },
+                                { value: '2', label: '≥ +2' },
+                                { value: '4', label: '≥ +4' },
+                              ].map((preset) => (
+                                <button
+                                  key={preset.value}
+                                  type="button"
+                                  onClick={() =>
+                                    setMinVfmTrend(
+                                      minVfmTrend === preset.value ? '' : preset.value
+                                    )
+                                  }
+                                  className={`px-2 py-1.5 text-[11px] font-mono tabular-nums font-medium rounded-md border transition-colors cursor-pointer ${
+                                    minVfmTrend === preset.value
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Footer */}
+                      <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
+                        <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                          {viewMode === 'variants'
+                            ? `${filteredVariants.length} variants match`
+                            : `${filteredCars.length} models match`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFiltersOpen(false)}
+                          className="px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Segment Bar & Active Filter Indicators */}
+            <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
+                {SEGMENTS.map((seg) => (
+                  <button
+                    key={seg}
+                    type="button"
+                    onClick={() => setSegmentFilter(seg)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      segmentFilter === seg
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    {seg}
+                  </button>
+                ))}
+              </div>
+
+              {(popupFilterCount > 0 || hasActiveFilters) && (
+                <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                  {bracketFilter !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setBracketFilter('All')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <span>{bracketFilter === 'Under 7L' ? 'Under ₹7L' : `₹${bracketFilter}`}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {powertrainFilter !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setPowertrainFilter('All')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <span>{powertrainFilter}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {transmissionFilter !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setTransmissionFilter('All')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                    >
+                      <span>{transmissionFilterLabel(transmissionFilter)}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {minTotalVal !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setMinTotal('')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
+                    >
+                      <span>Total ≥ {minTotalVal}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {minCoreVal !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setMinCore('')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
+                    >
+                      <span>Core ≥ {minCoreVal}%</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {minMustHaveVal !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setMinMustHave('')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
+                    >
+                      <span>Must ≥ {minMustHaveVal}%</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {minFeelGoodVal !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setMinFeelGood('')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
+                    >
+                      <span>Feel ≥ {minFeelGoodVal}%</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {minVfmTrendVal !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setMinVfmTrend('')}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
+                    >
+                      <span>Trend ≥ {formatMinTrend(minVfmTrendVal)}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="text-xs font-medium text-slate-600 hover:text-slate-900 underline cursor-pointer ml-1"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Main Ranking Table */}
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            {viewMode === 'variants' ? (
+              filteredVariants.length === 0 ? (
+                <div className="p-12 text-center space-y-3">
+                  <p className="text-sm font-medium text-slate-700">
+                    No variants match your current segment, price, or powertrain filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                        <th className="py-2.5 pl-4 pr-2 w-10 text-right">#</th>
+                        <th className="py-2.5 px-3 min-w-[230px]">Vehicle &amp; Variant</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('price')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          >
+                            On-Road {renderSortIcon('price')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('core')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          >
+                            Core ({weights.pillars.core}%) {renderSortIcon('core')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('mustHave')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          >
+                            Must Have ({weights.pillars.mustHave}%) {renderSortIcon('mustHave')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('feelGood')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          >
+                            Feel Good ({weights.pillars.feelGood}%) {renderSortIcon('feelGood')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('total')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          >
+                            Total /100 {renderSortIcon('total')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('vfm')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                            title="5.0 pts/₹L = 100%"
+                          >
+                            VFM % {renderSortIcon('vfm')}
+                          </button>
+                        </th>
+                        <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSort('vfmTrend')}
+                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                            title="Actual score minus expected trendline score at this price (active weights)"
+                          >
+                            VFM Trend {renderSortIcon('vfmTrend')}
+                          </button>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {filteredVariants.map((sv, idx) => (
+                        <tr
+                          key={sv.variant.id}
+                          onClick={() => navigate({ view: 'variant', variantId: sv.variant.id })}
+                          className="hover:bg-slate-50/90 transition-colors cursor-pointer group"
+                        >
+                          <td className="py-2.5 pl-4 pr-2 text-right font-mono tabular-nums text-xs text-slate-400">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate({ view: 'car', carId: sv.car.id });
+                                }}
+                                className="font-semibold text-slate-900 hover:underline cursor-pointer"
+                              >
+                                {sv.car.brand} {sv.car.name}
+                              </button>
+                              <span className="text-slate-700 font-medium">
+                                {sv.variant.variantName}
+                              </span>
+                              {sv.isVerified ? (
+                                <span
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700"
+                                  title="Verified variant scores"
+                                >
+                                  <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                                  Verified
+                                </span>
+                              ) : (
+                                <span
+                                  className="text-[11px] font-normal text-slate-400"
+                                  title="Auto-generated rubric estimate"
+                                >
+                                  Auto
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span>{sv.car.primarySegment}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{sv.variant.powertrain}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{sv.variant.transmission}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{sv.variant.powerBhp} bhp</span>
+                              {sv.variant.batteryKwh && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">
+                                    {sv.variant.batteryKwh} kWh
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs font-medium text-slate-800 whitespace-nowrap">
+                            ₹{sv.variant.onRoadPriceLakhs.toFixed(2)}L
+                            <div className="text-[11px] text-slate-400 font-sans">
+                              {sv.variant.priceBracket}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="font-mono tabular-nums text-xs font-semibold text-slate-800">
+                              {sv.corePct.toFixed(1)}%
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                              {(sv.corePct * wCore).toFixed(1)} pts
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="font-mono tabular-nums text-xs font-semibold text-slate-700">
+                              {sv.mustHavePct.toFixed(1)}%
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                              {(sv.mustHavePct * wMust).toFixed(1)} pts
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="font-mono tabular-nums text-xs text-slate-600">
+                              {sv.feelGoodPct.toFixed(1)}%
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                              {(sv.feelGoodPct * wFeel).toFixed(1)} pts
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <span
+                              className={`font-mono tabular-nums text-sm font-bold ${scoreTextClass(
+                                sv.totalScore
+                              )}`}
+                            >
+                              {sv.totalScore.toFixed(1)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="font-mono tabular-nums text-xs font-semibold text-slate-900">
+                              {sv.vfmIndex.toFixed(0)}%
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                              {sv.vfmRatio.toFixed(2)} pts/L
+                            </div>
+                          </td>
+                          <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2 justify-end">
+                              <div>
+                                <div
+                                  className={`font-mono tabular-nums text-xs font-bold ${trendTextClass(
+                                    sv.vfmTrendScore
+                                  )}`}
+                                >
+                                  {formatTrendDelta(sv.vfmTrendScore)}
+                                </div>
+                                <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                                  Exp {sv.expectedScore.toFixed(1)}
+                                </div>
+                              </div>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredCars.length === 0 ? (
+              <div className="p-12 text-center space-y-3">
+                <p className="text-sm font-medium text-slate-700">
+                  No car models match your active filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                      <th className="py-2.5 pl-4 pr-2 w-10 text-right">#</th>
+                      <th className="py-2.5 px-3 min-w-[230px]">Car Model &amp; Best Trim</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('price')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        >
+                          Price Range {renderSortIcon('price')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('core')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        >
+                          Top Core % {renderSortIcon('core')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('mustHave')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        >
+                          Top Must % {renderSortIcon('mustHave')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('feelGood')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        >
+                          Top Feel % {renderSortIcon('feelGood')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('total')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                        >
+                          Top Score {renderSortIcon('total')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('vfm')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          title="5.0 pts/₹L = 100%"
+                        >
+                          Best VFM % {renderSortIcon('vfm')}
+                        </button>
+                      </th>
+                      <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleSort('vfmTrend')}
+                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                          title="Best score delta vs. active price trendline"
+                        >
+                          Best Trend {renderSortIcon('vfmTrend')}
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {filteredCars.map((cs, idx) => (
+                      <tr
+                        key={cs.car.id}
+                        onClick={() => navigate({ view: 'car', carId: cs.car.id })}
+                        className="hover:bg-slate-50/90 transition-colors cursor-pointer group"
+                      >
+                        <td className="py-2.5 pl-4 pr-2 text-right font-mono tabular-nums text-xs text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                            <span>
+                              {cs.car.brand} {cs.car.name}
+                            </span>
+                            {cs.hasVerified ? (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700"
+                                title="Contains verified trims"
+                              >
+                                <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                                Verified ({cs.verifiedVariantCount}/{cs.variantCount})
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[11px] font-normal text-slate-400"
+                                title="Auto-generated rubric estimates"
+                              >
+                                Auto
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>{cs.car.primarySegment}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">
+                              {cs.variantCount} {cs.variantCount === 1 ? 'variant' : 'variants'}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              Top trim:{' '}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate({
+                                    view: 'variant',
+                                    variantId: cs.topVariant.variant.id,
+                                  });
+                                }}
+                                className="text-slate-700 font-medium hover:underline cursor-pointer"
+                              >
+                                {cs.topVariant.variant.variantName}
+                              </button>
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs font-medium text-slate-800 whitespace-nowrap">
+                          {cs.minPriceLakhs === cs.maxPriceLakhs
+                            ? `₹${cs.minPriceLakhs.toFixed(2)}L`
+                            : `₹${cs.minPriceLakhs.toFixed(1)}–${cs.maxPriceLakhs.toFixed(1)}L`}
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="font-mono tabular-nums text-xs font-semibold text-slate-800">
+                            {cs.topVariant.corePct.toFixed(1)}%
+                          </div>
+                          <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                            {(cs.topVariant.corePct * wCore).toFixed(1)} pts
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="font-mono tabular-nums text-xs font-semibold text-slate-700">
+                            {cs.topVariant.mustHavePct.toFixed(1)}%
+                          </div>
+                          <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                            {(cs.topVariant.mustHavePct * wMust).toFixed(1)} pts
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="font-mono tabular-nums text-xs text-slate-600">
+                            {cs.topVariant.feelGoodPct.toFixed(1)}%
+                          </div>
+                          <div className="font-mono tabular-nums text-[11px] text-slate-400">
+                            {(cs.topVariant.feelGoodPct * wFeel).toFixed(1)} pts
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <span
+                            className={`font-mono tabular-nums text-sm font-bold ${scoreTextClass(
+                              cs.topVariant.totalScore
+                            )}`}
+                          >
+                            {cs.topVariant.totalScore.toFixed(1)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="font-mono tabular-nums text-xs font-semibold text-slate-900">
+                            {cs.bestVfmVariant.vfmIndex.toFixed(0)}%
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {cs.bestVfmVariant.variant.variantName}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2 justify-end">
+                            <div>
+                              <div
+                                className={`font-mono tabular-nums text-xs font-bold ${trendTextClass(
+                                  cs.bestVfmTrendVariant.vfmTrendScore
+                                )}`}
+                              >
+                                {formatTrendDelta(cs.bestVfmTrendVariant.vfmTrendScore)}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {cs.bestVfmTrendVariant.variant.variantName}
+                              </div>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+};
