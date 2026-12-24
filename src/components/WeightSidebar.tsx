@@ -39,8 +39,8 @@ export const WeightSidebar: React.FC = () => {
 
   const pillarItems: { key: keyof PillarWeights; label: string; hint: string }[] = [
     { key: 'core', label: 'Core Mechanicals', hint: 'Normalized 15–90 scale' },
-    { key: 'mustHave', label: 'Must Have Essentials', hint: 'Daily usability & safety' },
-    { key: 'feelGood', label: 'Feel Good & Luxe', hint: 'Comfort & premium tech' },
+    { key: 'mustHave', label: 'Must Have Features', hint: 'Daily usability & safety' },
+    { key: 'feelGood', label: 'Feel Good Features', hint: 'Comfort & premium tech' },
   ];
 
   const mustHaveGroups = ['Must Have', 'Important', 'Safety Useful'];
@@ -177,7 +177,7 @@ export const WeightSidebar: React.FC = () => {
               ) : (
                 <ChevronRight className="w-3.5 h-3.5" />
               )}
-              Core Parameters ({CORE_META.length})
+              Core Mechanicals ({CORE_META.length})
             </span>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {coreSum}
@@ -227,7 +227,7 @@ export const WeightSidebar: React.FC = () => {
               ) : (
                 <ChevronRight className="w-3.5 h-3.5" />
               )}
-              Must Have ({MUST_HAVE_META.length})
+              Must Have Features ({MUST_HAVE_META.length})
             </span>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {mustHaveSum}
@@ -284,7 +284,7 @@ export const WeightSidebar: React.FC = () => {
               ) : (
                 <ChevronRight className="w-3.5 h-3.5" />
               )}
-              Feel Good ({FEEL_GOOD_META.length})
+              Feel Good Features ({FEEL_GOOD_META.length})
             </span>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {feelGoodSum}

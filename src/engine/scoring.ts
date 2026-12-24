@@ -96,18 +96,18 @@ export const DEFAULT_RUBRIC_TIERS: RubricTierConfig = {
   },
   camera360: {
     surround: 10,
-    reverseGuidance: 5,
-    reverseOnly: 5 / 3,
+    reverseGuidance: 6.5,
+    reverseOnly: 3,
     none: 0,
   },
   autoFoldingOrvm: {
     auto: 10,
-    electric: 100 / 12,
+    electric: 7,
     none: 0,
   },
   armrest: {
     frontRear: 10,
-    frontOnly: 80 / 12,
+    frontOnly: 6.5,
     none: 0,
   },
   epbAutoHold: {
@@ -119,6 +119,7 @@ export const DEFAULT_RUBRIC_TIERS: RubricTierConfig = {
     frontRear: 10,
     frontOnly: 6.5,
     none: 0,
+    halogenPenalty: -1,
   },
   panoramicSunroof: {
     panoramic: 10,
@@ -205,7 +206,12 @@ export function priceToBracket(priceLakhs: number): PriceBracket {
   if (priceLakhs < 22) return '21-22L';
   if (priceLakhs < 23) return '22-23L';
   if (priceLakhs < 24) return '23-24L';
-  return '24-25L';
+  if (priceLakhs < 25) return '24-25L';
+  if (priceLakhs < 26) return '25-26L';
+  if (priceLakhs < 27) return '26-27L';
+  if (priceLakhs < 28) return '27-28L';
+  if (priceLakhs < 29) return '28-29L';
+  return '29-30L';
 }
 
 export function validateAdminBackup(raw: unknown): { ok: true; payload: AdminBackupPayload } | { ok: false; error: string } {
@@ -307,6 +313,19 @@ export function validateAdminBackup(raw: unknown): { ok: true; payload: AdminBac
     ? (obj.ingestedVariants as CarVariant[]).filter((v) => v && typeof v.id === 'string' && typeof v.carId === 'string')
     : [];
   const ingestDrafts = Array.isArray(obj.ingestDrafts) ? (obj.ingestDrafts as AdminBackupPayload['ingestDrafts']) : [];
+  const deletedVariantIds = Array.isArray(obj.deletedVariantIds)
+    ? (obj.deletedVariantIds as unknown[]).filter((x): x is string => typeof x === 'string')
+    : undefined;
+  const carOverrides =
+    obj.carOverrides && typeof obj.carOverrides === 'object' && !Array.isArray(obj.carOverrides)
+      ? (obj.carOverrides as Record<string, Partial<CarModel>>)
+      : undefined;
+  const variantMetaOverrides =
+    obj.variantMetaOverrides &&
+    typeof obj.variantMetaOverrides === 'object' &&
+    !Array.isArray(obj.variantMetaOverrides)
+      ? (obj.variantMetaOverrides as Record<string, Partial<CarVariant>>)
+      : undefined;
 
   return {
     ok: true,
@@ -319,6 +338,9 @@ export function validateAdminBackup(raw: unknown): { ok: true; payload: AdminBac
       ingestedModels,
       ingestedVariants,
       ingestDrafts,
+      deletedVariantIds,
+      carOverrides,
+      variantMetaOverrides,
     },
   };
 }
@@ -354,13 +376,13 @@ export const MUST_HAVE_META: SubCategoryMeta<MustHaveKey>[] = [
   { key: 'infotainment', label: 'Infotainment w/ Wireless Connectivity', subGroup: 'Must Have', defaultWeight: 25, minWeight: 0, maxWeight: 45, notes: 'Scored via 10-pt additive rubric' },
   { key: 'rearAc', label: 'Rear AC', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 35 },
   { key: 'pushStartKeyless', label: 'Push Start/Stop + Keyless Entry', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 35 },
-  { key: 'camera360', label: '360° Camera', subGroup: 'Important', defaultWeight: 30, minWeight: 0, maxWeight: 45, notes: '360°: full | Reverse + Guidance: 50% | Reverse Only: 17%' },
+  { key: 'camera360', label: '360° Camera', subGroup: 'Important', defaultWeight: 30, minWeight: 0, maxWeight: 45, notes: '360°: full | Reverse + Guidance: 65% | Reverse Only: 30%' },
   { key: 'epbAutoHold', label: 'Electronic Parking Brake + Auto Hold', subGroup: 'Important', defaultWeight: 16, minWeight: 0, maxWeight: 30 },
   { key: 'alloyWheels', label: 'Alloy Wheels', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30, notes: 'Scored via 10-pt Wheels rubric' },
   { key: 'cruiseControl', label: 'Cruise Control', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30 },
   { key: 'autoAc', label: 'Auto AC', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30 },
-  { key: 'autoFoldingOrvm', label: 'Auto Folding ORVM', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Auto Folding: full | Electric Folding: 83%' },
-  { key: 'armrest', label: 'Armrest (Front & Rear)', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Front & Rear: full | Front Only: 67%' },
+  { key: 'autoFoldingOrvm', label: 'Auto Folding ORVM', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Auto Folding: full | Electric Folding: 70%' },
+  { key: 'armrest', label: 'Armrest (Front & Rear)', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Front & Rear: full | Front Only: 65%' },
   { key: 'adjRearHeadrests', label: 'Adjustable Rear Headrests', subGroup: 'Important', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
   { key: 'autoHeadlamps', label: 'Auto Headlamps', subGroup: 'Important', defaultWeight: 8, minWeight: 0, maxWeight: 20 },
   { key: 'splitRearSeats', label: 'Split-Folding Rear Seats', subGroup: 'Important', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
@@ -371,7 +393,7 @@ export const MUST_HAVE_META: SubCategoryMeta<MustHaveKey>[] = [
   { key: 'telescopicSteering', label: 'Telescopic Steering', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
   { key: 'rearWiperWasher', label: 'Rear Wiper & Washer', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
   { key: 'rearDefogger', label: 'Rear Defogger', subGroup: 'Safety Useful', defaultWeight: 9, minWeight: 0, maxWeight: 20 },
-  { key: 'fogLights', label: 'Fog Lights (LED/Halogen, F&R)', subGroup: 'Safety Useful', defaultWeight: 8, minWeight: 0, maxWeight: 20 },
+  { key: 'fogLights', label: 'Fog Lights (LED/Halogen, F&R)', subGroup: 'Safety Useful', defaultWeight: 8, minWeight: 0, maxWeight: 20, notes: 'LED: full | Halogen fog lights: -1.0 penalty' },
   { key: 'blindSpotMonitor', label: 'Blind Spot Monitor', subGroup: 'Safety Useful', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
   { key: 'tpms', label: 'TPMS', subGroup: 'Safety Useful', defaultWeight: 6, minWeight: 0, maxWeight: 20 },
 ];
@@ -1255,20 +1277,22 @@ export function scoreVariantRaw(
     telescopicSteering: { ratio: variant.mustHave.telescopicSteering ? 1 : 0, status: variant.mustHave.telescopicSteering ? 'Tilt & Telescopic' : 'Tilt Only' },
     rearWiperWasher: { ratio: variant.mustHave.rearWiperWasher ? 1 : 0, status: variant.mustHave.rearWiperWasher ? 'Included' : 'Absent' },
     rearDefogger: { ratio: variant.mustHave.rearDefogger ? 1 : 0, status: variant.mustHave.rearDefogger ? 'Included' : 'Absent' },
-    fogLights: {
-      ratio:
+    fogLights: (() => {
+      if (variant.mustHave.fogLights === 'none') {
+        return { ratio: tierRatio(rubricTiers.fogLights.none), status: 'None' };
+      }
+      const base =
         variant.mustHave.fogLights === 'front_rear'
-          ? tierRatio(rubricTiers.fogLights.frontRear)
-          : variant.mustHave.fogLights === 'front_only'
-            ? tierRatio(rubricTiers.fogLights.frontOnly)
-            : tierRatio(rubricTiers.fogLights.none),
-      status:
-        variant.mustHave.fogLights === 'front_rear'
-          ? 'Front & Rear'
-          : variant.mustHave.fogLights === 'front_only'
-            ? 'Front Fog Lights'
-            : 'None',
-    },
+          ? rubricTiers.fogLights.frontRear
+          : rubricTiers.fogLights.frontOnly;
+      const isHalogen = variant.mustHave.fogLightsType === 'halogen';
+      const score = Math.max(0, base + (isHalogen ? rubricTiers.fogLights.halogenPenalty : 0));
+      const posLabel = variant.mustHave.fogLights === 'front_rear' ? 'Front & Rear' : 'Front Fog Lights';
+      return {
+        ratio: tierRatio(score),
+        status: isHalogen ? `${posLabel} (Halogen)` : `${posLabel} (LED)`,
+      };
+    })(),
     blindSpotMonitor: { ratio: variant.mustHave.blindSpotMonitor ? 1 : 0, status: variant.mustHave.blindSpotMonitor ? 'Included' : 'Absent' },
     tpms: { ratio: variant.mustHave.tpms ? 1 : 0, status: variant.mustHave.tpms ? 'Included' : 'Absent' },
   };
@@ -1288,6 +1312,22 @@ export function scoreVariantRaw(
             (meta.key === 'fogLights' && fogMod);
           if (useAutoForMod) {
             return [meta.key, autoMustHaveMap[meta.key]];
+          }
+          // Apply recalibrated default tier scores to matching verified sheet labels
+          if (meta.key === 'camera360') {
+            if (item.statusLabel === 'Reverse + Guidance') {
+              return [meta.key, { ratio: tierRatio(rubricTiers.camera360.reverseGuidance), status: item.statusLabel }];
+            }
+            if (item.statusLabel === 'Reverse Only') {
+              return [meta.key, { ratio: tierRatio(rubricTiers.camera360.reverseOnly), status: item.statusLabel }];
+            }
+          }
+          if (meta.key === 'autoFoldingOrvm' && item.statusLabel === 'Electric Folding') {
+            return [meta.key, { ratio: tierRatio(rubricTiers.autoFoldingOrvm.electric), status: item.statusLabel }];
+          }
+          if (meta.key === 'armrest' && item.statusLabel === 'Front Only') {
+            const scale = item.raw > 0 && item.raw < 10 ? item.raw / 10 : 1;
+            return [meta.key, { ratio: tierRatio(rubricTiers.armrest.frontOnly * scale), status: item.statusLabel }];
           }
           return [
             meta.key,

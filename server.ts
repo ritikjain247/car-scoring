@@ -28,10 +28,12 @@ interface CarwaleSpecItem {
   itemName?: string;
   value?: string | number | null;
   unitType?: string;
+  renderedTemplates?: Record<string, string>;
 }
 
 interface CarwaleSubCategory {
   items?: CarwaleSpecItem[];
+  subCategories?: CarwaleSubCategory[];
 }
 
 interface CarwaleCategory {
@@ -332,21 +334,45 @@ function mapCarwaleStateToDraftData(
 
   if (!selectedVersion) return null;
 
-  // Build normalized spec lookup from trim-level specsFeaturesMaster
+  // Build normalized spec lookup recursively from trim-level specsFeaturesMaster
+  // (CarWale places some items such as Electronic Parking Brake only at depth >= 2)
   const specs: Record<string, string> = {};
-  const addSpec = (name: string | undefined, value: string | number | null | undefined) => {
-    if (!name || value === undefined || value === null) return;
-    const key = name.trim().toLowerCase();
-    const val = String(value).trim();
-    if (val) specs[key] = val;
+  const specTemplates: Record<string, string> = {};
+  const addSpec = (item: CarwaleSpecItem) => {
+    if (!item.itemName) return;
+    const key = item.itemName.trim().toLowerCase();
+    if (item.value !== undefined && item.value !== null) {
+      const val = String(item.value).trim();
+      if (val && (!specs[key] || !isTruthySpec(specs[key]))) {
+        specs[key] = val;
+      }
+    }
+    if (item.renderedTemplates && typeof item.renderedTemplates === 'object') {
+      const joined = Object.values(item.renderedTemplates)
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .join(' | ');
+      if (joined && !specTemplates[key]) {
+        specTemplates[key] = joined;
+      }
+    }
+  };
+
+  const walkSubCategories = (subCategories: CarwaleSubCategory[] | undefined) => {
+    if (!Array.isArray(subCategories)) return;
+    for (const sub of subCategories) {
+      if (Array.isArray(sub.items)) {
+        for (const item of sub.items) {
+          addSpec(item);
+        }
+      }
+      if (Array.isArray(sub.subCategories) && sub.subCategories.length > 0) {
+        walkSubCategories(sub.subCategories);
+      }
+    }
   };
 
   for (const cat of tp.specsFeaturesMaster ?? []) {
-    for (const sub of cat.subCategories ?? []) {
-      for (const item of sub.items ?? []) {
-        addSpec(item.itemName, item.value);
-      }
-    }
+    walkSubCategories(cat.subCategories);
   }
 
   // Override with selectedVersion.specsSummary so engine/transmission/boot/GC match the exact #vid
@@ -634,7 +660,10 @@ function mapCarwaleStateToDraftData(
   // Must Have map
   const acText = getTrimSpec('air conditioner');
   const parkingAssist = getTrimSpec('parking assist');
-  const epbText = getTrimSpec('electronic parking brake (epb)', 'electronic parking brake', 'parking brake');
+  const epbKeys = ['electronic parking brake (epb)', 'electronic parking brake'];
+  const epbText = getTrimSpec(...epbKeys);
+  const epbTemplate = epbKeys.map((k) => specTemplates[k] || '').filter(Boolean).join(' ');
+  const parkingBrakeFallback = getTrimSpec('parking brake');
   const autoHoldText = getTrimSpec('auto hold');
   const orvmAdj = getTrimSpec('adjustable orvms', 'orvms');
   const driverArmrest = isTruthySpec(getTrimSpec('driver armrest', 'front armrest'));
@@ -642,6 +671,14 @@ function mapCarwaleStateToDraftData(
   const brakesText = getTrimSpec('brakes');
   const fogText = getTrimSpec('fog lights', 'front fog lamps');
   const rearFog = isTruthySpec(getTrimSpec('rear fog lamp', 'rear fog lights'));
+
+  const hasEpb = isTruthySpec(epbText) || /electronic|electric/i.test(parkingBrakeFallback);
+  const hasAutoHold =
+    hasEpb &&
+    (/auto\s*hold/i.test(epbText) ||
+      /auto\s*hold/i.test(epbTemplate) ||
+      /auto\s*hold/i.test(parkingBrakeFallback) ||
+      isTruthySpec(autoHoldText));
 
   const mustHave = {
     rearAc: /rear|second row|2nd row/i.test(acText) || isTruthySpec(getTrimSpec('rear ac vents')),
@@ -653,12 +690,7 @@ function mapCarwaleStateToDraftData(
         : /camera/i.test(parkingAssist)
           ? 'reverse_only'
           : 'none',
-    epbAutoHold:
-      /electronic|electric/i.test(epbText) && isTruthySpec(autoHoldText)
-        ? 'epb_autohold'
-        : /electronic|electric/i.test(epbText)
-          ? 'epb_only'
-          : 'none',
+    epbAutoHold: hasAutoHold ? 'epb_autohold' : hasEpb ? 'epb_only' : 'none',
     cruiseControl: isTruthySpec(getTrimSpec('cruise control')),
     autoAc: /automatic|climate control/i.test(acText),
     autoFoldingOrvm: /auto\s*fold/i.test(orvmAdj)
@@ -682,6 +714,11 @@ function mapCarwaleStateToDraftData(
         : isTruthySpec(fogText)
           ? 'front_only'
           : 'none',
+    fogLightsType: /halogen/i.test(fogText)
+      ? 'halogen'
+      : /led/i.test(fogText)
+        ? 'led'
+        : undefined,
     blindSpotMonitor: isTruthySpec(getTrimSpec('blind spot detection', 'blind spot monitor')),
     tpms: isTruthySpec(getTrimSpec('tyre pressure monitoring system', 'tpms')),
   };
@@ -693,7 +730,7 @@ function mapCarwaleStateToDraftData(
   const portsText = getTrimSpec('charging ports');
   const driverSeatAdj = getTrimSpec('driver seat adjustment');
   const powerWindowsText = getTrimSpec('power windows');
-  const ambientText = getTrimSpec('ambient lighting', 'ambient light', 'ambient sounds');
+  const ambientText = getTrimSpec('ambient interior lighting', 'ambient lighting', 'ambient light', 'ambient sounds');
   const paddleText = getTrimSpec('paddle shifters', 'paddle shifter');
   const driveModesText = getTrimSpec('drive modes', 'driving modes');
   const terrainText = getTrimSpec('terrain modes');
@@ -705,7 +742,9 @@ function mapCarwaleStateToDraftData(
         ? 'standard'
         : 'none',
     paddleShifter: isTruthySpec(paddleText) ? 'both' : 'none',
-    rearMiddleHeadrest: /3|three|middle/i.test(getTrimSpec('second row seat adjustment', 'headrests')),
+    rearMiddleHeadrest:
+      /head\s*rest/i.test(getTrimSpec('second row middle seat safety')) ||
+      /3|three|middle/i.test(getTrimSpec('second row seat adjustment', 'headrests')),
     autoDimmingIrvm: /auto/i.test(irvmText),
     rainSensingWiper: isTruthySpec(getTrimSpec('rain-sensing wipers', 'rain sensing wipers')),
     dashcam: isTruthySpec(getTrimSpec('dashcam', 'dash cam')),

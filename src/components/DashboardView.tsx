@@ -20,6 +20,7 @@ import {
   Segment,
   Transmission,
 } from '../types/car';
+import { matchesSearchQuery } from '../engine/search';
 import { WeightSidebar } from './WeightSidebar';
 
 type PricePresetId =
@@ -181,10 +182,19 @@ export const DashboardView: React.FC = () => {
     navigate,
     compareIds,
     toggleCompare,
+    verifiedOnly,
+    setVerifiedOnly,
   } = useScoring();
 
   const [viewMode, setViewMode] = useState<ViewMode>('variants');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('verified');
+  const effectiveSourceFilter: SourceFilter = verifiedOnly ? 'verified' : sourceFilter;
+  const handleLocalSourceChange = (next: SourceFilter) => {
+    setSourceFilter(next);
+    if (next !== 'verified' && verifiedOnly) {
+      setVerifiedOnly(false);
+    }
+  };
   const [segmentFilter, setSegmentFilter] = useState<'All' | Segment>('All');
   const [pricePreset, setPricePreset] = useState<PricePresetId>('All');
   const [customMinPrice, setCustomMinPrice] = useState<string>('');
@@ -250,10 +260,9 @@ export const DashboardView: React.FC = () => {
   };
 
   const filteredVariants = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const list = scoredVariants.filter((sv) => {
-      if (sourceFilter === 'verified' && !sv.isVerified) return false;
-      if (sourceFilter === 'auto' && sv.isVerified) return false;
+      if (effectiveSourceFilter === 'verified' && !sv.isVerified) return false;
+      if (effectiveSourceFilter === 'auto' && sv.isVerified) return false;
       if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
       if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
         return false;
@@ -270,11 +279,17 @@ export const DashboardView: React.FC = () => {
       if (feelThreshold !== null && sv.feelGoodPct < feelThreshold) return false;
       const trendThreshold = parseMinFilter(minVfmTrend);
       if (trendThreshold !== null && sv.vfmTrendScore < trendThreshold) return false;
-      if (q) {
-        const hay = `${sv.car.brand} ${sv.car.name} ${sv.variant.variantName} ${sv.variant.powertrain} ${sv.variant.transmission}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesSearchQuery(
+        searchQuery,
+        sv.car.brand,
+        sv.car.name,
+        sv.variant.fullName,
+        sv.variant.variantName,
+        sv.variant.powertrain,
+        sv.variant.transmission,
+        sv.car.primarySegment,
+        ...sv.car.segments
+      );
     });
 
     return [...list].sort((a, b) => {
@@ -306,7 +321,7 @@ export const DashboardView: React.FC = () => {
     });
   }, [
     scoredVariants,
-    sourceFilter,
+    effectiveSourceFilter,
     segmentFilter,
     pricePreset,
     customMinPrice,
@@ -324,12 +339,11 @@ export const DashboardView: React.FC = () => {
   ]);
 
   const filteredCars = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const list = carSummaries
       .map((cs) => {
         const matching = cs.allScoredVariants.filter((sv) => {
-          if (sourceFilter === 'verified' && !sv.isVerified) return false;
-          if (sourceFilter === 'auto' && sv.isVerified) return false;
+          if (effectiveSourceFilter === 'verified' && !sv.isVerified) return false;
+          if (effectiveSourceFilter === 'auto' && sv.isVerified) return false;
           if (segmentFilter !== 'All' && !sv.car.segments.includes(segmentFilter)) return false;
           if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
             return false;
@@ -348,11 +362,17 @@ export const DashboardView: React.FC = () => {
           if (feelThreshold !== null && sv.feelGoodPct < feelThreshold) return false;
           const trendThreshold = parseMinFilter(minVfmTrend);
           if (trendThreshold !== null && sv.vfmTrendScore < trendThreshold) return false;
-          if (q) {
-            const hay = `${sv.car.brand} ${sv.car.name} ${sv.variant.variantName}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
+          return matchesSearchQuery(
+            searchQuery,
+            sv.car.brand,
+            sv.car.name,
+            sv.variant.fullName,
+            sv.variant.variantName,
+            sv.variant.powertrain,
+            sv.variant.transmission,
+            sv.car.primarySegment,
+            ...sv.car.segments
+          );
         });
         if (matching.length === 0) return null;
         const byTotal = [...matching].sort((a, b) => b.totalScore - a.totalScore);
@@ -402,7 +422,7 @@ export const DashboardView: React.FC = () => {
     });
   }, [
     carSummaries,
-    sourceFilter,
+    effectiveSourceFilter,
     segmentFilter,
     pricePreset,
     customMinPrice,
@@ -505,7 +525,7 @@ export const DashboardView: React.FC = () => {
     (minVfmTrendVal !== null ? 1 : 0);
 
   const hasActiveFilters =
-    sourceFilter !== 'verified' ||
+    effectiveSourceFilter !== 'verified' ||
     segmentFilter !== 'All' ||
     popupFilterCount > 0 ||
     searchQuery.trim() !== '';
@@ -639,7 +659,7 @@ export const DashboardView: React.FC = () => {
             </div>
 
             <div className="space-y-1 sm:border-l sm:border-slate-800 sm:pl-5">
-              <div className="text-xs text-slate-400">Top VFM Trend (vs. Price)</div>
+              <div className="text-xs text-slate-400">Top VFM Score (vs. Price)</div>
               {topVfmTrend ? (
                 <button
                   type="button"
@@ -699,9 +719,9 @@ export const DashboardView: React.FC = () => {
                 >
                   <button
                     type="button"
-                    onClick={() => setSourceFilter('verified')}
+                    onClick={() => handleLocalSourceChange('verified')}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      sourceFilter === 'verified'
+                      effectiveSourceFilter === 'verified'
                         ? 'bg-white text-emerald-800 shadow-xs font-semibold'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -714,9 +734,9 @@ export const DashboardView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSourceFilter('auto')}
+                    onClick={() => handleLocalSourceChange('auto')}
                     className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      sourceFilter === 'auto'
+                      effectiveSourceFilter === 'auto'
                         ? 'bg-white text-slate-900 shadow-xs font-semibold'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -728,9 +748,9 @@ export const DashboardView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSourceFilter('all')}
+                    onClick={() => handleLocalSourceChange('all')}
                     className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      sourceFilter === 'all'
+                      effectiveSourceFilter === 'all'
                         ? 'bg-white text-slate-900 shadow-xs font-semibold'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -1041,10 +1061,10 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Minimum Scores & VFM Trend */}
+                      {/* Minimum Scores & VFM Score */}
                       <div className="space-y-3 pt-3 border-t border-slate-100">
                         <div className="text-[11px] font-semibold text-slate-700">
-                          Minimum Scores &amp; VFM Trend
+                          Minimum Scores &amp; VFM Score
                         </div>
                         <div className="grid grid-cols-2 gap-2.5">
                           <div className="space-y-1">
@@ -1077,7 +1097,7 @@ export const DashboardView: React.FC = () => {
                               htmlFor="filter-min-core"
                               className="block text-[11px] text-slate-500"
                             >
-                              Core %
+                              Core Mechanicals %
                             </label>
                             <div className="relative">
                               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
@@ -1105,7 +1125,7 @@ export const DashboardView: React.FC = () => {
                               htmlFor="filter-min-must"
                               className="block text-[11px] text-slate-500"
                             >
-                              Must Have %
+                              Must Have Features %
                             </label>
                             <div className="relative">
                               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
@@ -1133,7 +1153,7 @@ export const DashboardView: React.FC = () => {
                               htmlFor="filter-min-feel"
                               className="block text-[11px] text-slate-500"
                             >
-                              Feel Good %
+                              Feel Good Features %
                             </label>
                             <div className="relative">
                               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">
@@ -1162,7 +1182,7 @@ export const DashboardView: React.FC = () => {
                             htmlFor="filter-min-vfm-trend"
                             className="block text-[11px] text-slate-500"
                           >
-                            VFM Trend (pts vs. price trendline)
+                            VFM Score (pts vs. price trendline)
                           </label>
                           <div className="flex items-center gap-2">
                             <div className="relative flex-1">
@@ -1325,7 +1345,7 @@ export const DashboardView: React.FC = () => {
                       onClick={() => setMinVfmTrend('')}
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer font-mono tabular-nums"
                     >
-                      <span>Trend ≥ {formatMinTrend(minVfmTrendVal)}</span>
+                      <span>VFM Score ≥ {formatMinTrend(minVfmTrendVal)}</span>
                       <X className="w-3 h-3" />
                     </button>
                   )}
@@ -1411,16 +1431,6 @@ export const DashboardView: React.FC = () => {
                             Total /100 {renderSortIcon('total')}
                           </button>
                         </th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleSort('vfm')}
-                            className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
-                            title="5.0 pts/₹L = 100%"
-                          >
-                            VFM % {renderSortIcon('vfm')}
-                          </button>
-                        </th>
                         <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                           <button
                             type="button"
@@ -1428,7 +1438,7 @@ export const DashboardView: React.FC = () => {
                             className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                             title="Actual score minus expected trendline score at this price (active weights)"
                           >
-                            VFM Trend {renderSortIcon('vfmTrend')}
+                            VFM Score {renderSortIcon('vfmTrend')}
                           </button>
                         </th>
                       </tr>
@@ -1443,84 +1453,109 @@ export const DashboardView: React.FC = () => {
                           <td className="py-2.5 pl-4 pr-2 text-right font-mono tabular-nums text-xs text-slate-400">
                             {idx + 1}
                           </td>
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate({ view: 'car', carId: sv.car.id });
-                                }}
-                                className="font-semibold text-slate-900 hover:underline cursor-pointer"
-                              >
-                                {sv.car.brand} {sv.car.name}
-                              </button>
-                              <span className="text-slate-700 font-medium">
-                                {sv.variant.variantName}
-                              </span>
-                              {sv.isVerified ? (
-                                <span
-                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700"
-                                  title="Verified variant scores"
+                          <td className="relative py-2.5 px-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate({ view: 'car', carId: sv.car.id });
+                                  }}
+                                  className="font-semibold text-slate-900 hover:underline cursor-pointer whitespace-nowrap"
                                 >
-                                  <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
-                                  Verified
-                                </span>
-                              ) : (
-                                <span
-                                  className="text-[11px] font-normal text-slate-400"
-                                  title="Auto-generated rubric estimate"
+                                  {sv.car.brand} {sv.car.name}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate({ view: 'variant', variantId: sv.variant.id });
+                                  }}
+                                  title={`Open ${sv.car.brand} ${sv.variant.fullName}`}
+                                  className="text-slate-700 font-medium hover:text-slate-900 hover:underline underline-offset-2 cursor-pointer text-left"
                                 >
-                                  Auto
+                                  {sv.variant.variantName}
+                                </button>
+                                {sv.isVerified ? (
+                                  <span
+                                    className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700 whitespace-nowrap"
+                                    title="Verified variant scores"
+                                  >
+                                    <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                                    Verified
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="text-[11px] font-normal text-slate-400 whitespace-nowrap"
+                                    title="Auto-generated rubric estimate"
+                                  >
+                                    Auto
+                                  </span>
+                                )}
+                                {compareIds.includes(sv.variant.id) && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleCompare(sv.variant.id);
+                                    }}
+                                    aria-label={`Remove ${sv.variant.fullName} from comparison`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded border bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Check className="w-3 h-3" aria-hidden="true" />
+                                    Comparing
+                                  </button>
+                                )}
+                                {!compareIds.includes(sv.variant.id) && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleCompare(sv.variant.id);
+                                    }}
+                                    aria-label={`Add ${sv.variant.fullName} to comparison`}
+                                    className="sm:hidden inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded border bg-white border-slate-200 text-slate-500 cursor-pointer whitespace-nowrap"
+                                  >
+                                    <GitCompare className="w-3 h-3" aria-hidden="true" />
+                                    Compare
+                                  </button>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
+                                <span>{sv.car.primarySegment}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{sv.variant.powertrain}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{sv.variant.transmission}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono tabular-nums whitespace-nowrap">
+                                  {sv.variant.powerBhp} bhp
                                 </span>
-                              )}
+                                {sv.variant.batteryKwh && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-mono tabular-nums whitespace-nowrap">
+                                      {sv.variant.batteryKwh} kWh
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            {!compareIds.includes(sv.variant.id) && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   toggleCompare(sv.variant.id);
                                 }}
-                                aria-label={
-                                  compareIds.includes(sv.variant.id)
-                                    ? `Remove ${sv.variant.fullName} from comparison`
-                                    : `Add ${sv.variant.fullName} to comparison`
-                                }
-                                className={`ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
-                                  compareIds.includes(sv.variant.id)
-                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                                    : 'bg-white border-slate-200 text-slate-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:border-slate-400 hover:text-slate-900'
-                                }`}
+                                aria-label={`Add ${sv.variant.fullName} to comparison`}
+                                className="hidden sm:group-hover:inline-flex focus-visible:inline-flex absolute right-2 top-1/2 -translate-y-1/2 items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border bg-white border-slate-300 text-slate-700 shadow-sm hover:border-slate-900 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap z-10"
                               >
-                                {compareIds.includes(sv.variant.id) ? (
-                                  <>
-                                    <Check className="w-3 h-3" aria-hidden="true" />
-                                    Comparing
-                                  </>
-                                ) : (
-                                  <>
-                                    <GitCompare className="w-3 h-3" aria-hidden="true" />
-                                    Compare
-                                  </>
-                                )}
+                                <GitCompare className="w-3 h-3" aria-hidden="true" />
+                                Compare
                               </button>
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span>{sv.car.primarySegment}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{sv.variant.powertrain}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{sv.variant.transmission}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">{sv.variant.powerBhp} bhp</span>
-                              {sv.variant.batteryKwh && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">
-                                    {sv.variant.batteryKwh} kWh
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs font-medium text-slate-800 whitespace-nowrap">
                             ₹{sv.variant.onRoadPriceLakhs.toFixed(2)}L
@@ -1560,14 +1595,6 @@ export const DashboardView: React.FC = () => {
                             >
                               {sv.totalScore.toFixed(1)}
                             </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <div className="font-mono tabular-nums text-xs font-semibold text-slate-900">
-                              {sv.vfmIndex.toFixed(0)}%
-                            </div>
-                            <div className="font-mono tabular-nums text-[11px] text-slate-400">
-                              {sv.vfmRatio.toFixed(2)} pts/L
-                            </div>
                           </td>
                           <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-2 justify-end">
@@ -1636,7 +1663,7 @@ export const DashboardView: React.FC = () => {
                           onClick={() => handleSort('mustHave')}
                           className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                         >
-                          Top Must % {renderSortIcon('mustHave')}
+                          Top Must Have % {renderSortIcon('mustHave')}
                         </button>
                       </th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">
@@ -1645,7 +1672,7 @@ export const DashboardView: React.FC = () => {
                           onClick={() => handleSort('feelGood')}
                           className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                         >
-                          Top Feel % {renderSortIcon('feelGood')}
+                          Top Feel Good % {renderSortIcon('feelGood')}
                         </button>
                       </th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">
@@ -1657,16 +1684,6 @@ export const DashboardView: React.FC = () => {
                           Top Score {renderSortIcon('total')}
                         </button>
                       </th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleSort('vfm')}
-                          className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
-                          title="5.0 pts/₹L = 100%"
-                        >
-                          Best VFM % {renderSortIcon('vfm')}
-                        </button>
-                      </th>
                       <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                         <button
                           type="button"
@@ -1674,7 +1691,7 @@ export const DashboardView: React.FC = () => {
                           className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                           title="Best score delta vs. active price trendline"
                         >
-                          Best Trend {renderSortIcon('vfmTrend')}
+                          Best VFM Score {renderSortIcon('vfmTrend')}
                         </button>
                       </th>
                     </tr>
@@ -1774,14 +1791,6 @@ export const DashboardView: React.FC = () => {
                             {cs.topVariant.totalScore.toFixed(1)}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="font-mono tabular-nums text-xs font-semibold text-slate-900">
-                            {cs.bestVfmVariant.vfmIndex.toFixed(0)}%
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {cs.bestVfmVariant.variant.variantName}
-                          </div>
-                        </td>
                         <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2 justify-end">
                             <div>
@@ -1792,9 +1801,20 @@ export const DashboardView: React.FC = () => {
                               >
                                 {formatTrendDelta(cs.bestVfmTrendVariant.vfmTrendScore)}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate({
+                                    view: 'variant',
+                                    variantId: cs.bestVfmTrendVariant.variant.id,
+                                  });
+                                }}
+                                title={`Open ${cs.car.brand} ${cs.bestVfmTrendVariant.variant.fullName}`}
+                                className="text-[11px] text-slate-500 hover:text-slate-900 hover:underline underline-offset-2 cursor-pointer"
+                              >
                                 {cs.bestVfmTrendVariant.variant.variantName}
-                              </div>
+                              </button>
                             </div>
                             <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
                           </div>

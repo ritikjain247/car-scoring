@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BadgeCheck, BookOpen, Check, ChevronDown, ChevronRight, GitCompare } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BookOpen, Check, ChevronDown, ChevronRight, ExternalLink, GitCompare } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 import { CORE_META, FEEL_GOOD_META, MUST_HAVE_META } from '../engine/scoring';
 import { RubricBreakdown } from '../types/car';
@@ -147,6 +147,17 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
               Review &amp; Verify
             </button>
           )}
+          {variant.sourceUrl && (
+            <a
+              href={variant.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900 transition-colors whitespace-nowrap"
+            >
+              CarWale
+              <ExternalLink className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            </a>
+          )}
           {siblingVariants.length > 1 && (
             <div className="flex items-center gap-2">
               <label htmlFor="sibling-trim-select" className="text-xs text-slate-500">
@@ -221,7 +232,9 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
               <div className="text-[11px] text-slate-400">out of 100</div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Core ({weights.pillars.core}%)</div>
+              <div className="text-[11px] text-slate-400">
+                Core Mechanicals ({weights.pillars.core}%)
+              </div>
               <div className="font-mono tabular-nums text-xl font-bold text-white">
                 {sv.corePct.toFixed(1)}%
               </div>
@@ -231,7 +244,7 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
             </div>
             <div>
               <div className="text-[11px] text-slate-400">
-                Must Have ({weights.pillars.mustHave}%)
+                Must Have Features ({weights.pillars.mustHave}%)
               </div>
               <div className="font-mono tabular-nums text-xl font-bold text-white">
                 {sv.mustHavePct.toFixed(1)}%
@@ -242,7 +255,7 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
             </div>
             <div>
               <div className="text-[11px] text-slate-400">
-                Feel Good ({weights.pillars.feelGood}%)
+                Feel Good Features ({weights.pillars.feelGood}%)
               </div>
               <div className="font-mono tabular-nums text-xl font-bold text-white">
                 {sv.feelGoodPct.toFixed(1)}%
@@ -261,7 +274,7 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">VFM Trend (vs ln Price)</div>
+              <div className="text-[11px] text-slate-400">VFM Score (vs ln Price)</div>
               <div
                 className={`font-mono tabular-nums text-xl font-bold ${
                   sv.vfmTrendScore >= 3
@@ -282,6 +295,25 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
         </div>
       </section>
 
+      {/* Sheet Reviewer Note (when present from segment CSVs) */}
+      {variant.reviewerNote && (
+        <section className="bg-white border border-slate-200 rounded-xl px-5 py-4 space-y-1.5 text-xs">
+          <div className="font-semibold text-slate-900">Sheet Reviewer Note</div>
+          {variant.reviewerNote.missing && variant.reviewerNote.missing.length > 0 && (
+            <p className="text-slate-700 leading-relaxed">
+              <span className="font-semibold text-amber-800">Missing (NO):</span>{' '}
+              {variant.reviewerNote.missing.join(', ')}
+            </p>
+          )}
+          {variant.reviewerNote.highlights && variant.reviewerNote.highlights.length > 0 && (
+            <p className="text-slate-700 leading-relaxed">
+              <span className="font-semibold text-emerald-800">Includes (YES):</span>{' '}
+              {variant.reviewerNote.highlights.join(', ')}
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Complete Sub-Category Audit Table */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -297,9 +329,9 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
             {(
               [
                 { id: 'all', label: `All (${sv.details.length})` },
-                { id: 'core', label: `Core (${CORE_META.length})` },
-                { id: 'mustHave', label: `Must Have (${MUST_HAVE_META.length})` },
-                { id: 'feelGood', label: `Feel Good (${FEEL_GOOD_META.length})` },
+                { id: 'core', label: `Core Mechanicals (${CORE_META.length})` },
+                { id: 'mustHave', label: `Must Have Features (${MUST_HAVE_META.length})` },
+                { id: 'feelGood', label: `Feel Good Features (${FEEL_GOOD_META.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -335,10 +367,10 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
                 const ratio = row.maxWeightPoints > 0 ? row.earnedWeightPoints / row.maxWeightPoints : 0;
                 const pillarLabel =
                   row.pillar === 'core'
-                    ? 'Core'
+                    ? 'Core Mechanicals'
                     : row.pillar === 'mustHave'
-                      ? 'Must Have'
-                      : 'Feel Good';
+                      ? 'Must Have Features'
+                      : 'Feel Good Features';
                 return (
                   <tr key={row.key} className="hover:bg-slate-50/80">
                     <td className="py-2.5 pl-4 pr-3 text-slate-500 whitespace-nowrap">

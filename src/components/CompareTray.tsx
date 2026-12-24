@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, GitCompare, X } from 'lucide-react';
-import { useScoring } from '../context/ScoringContext';
+import { MAX_COMPARE_SLOTS, useScoring } from '../context/ScoringContext';
 
 export const CompareTray: React.FC = () => {
   const {
@@ -23,7 +23,7 @@ export const CompareTray: React.FC = () => {
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0">
             <GitCompare className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-            <span className="font-mono tabular-nums">{compareIds.length}/4</span>
+            <span className="font-mono tabular-nums">{compareIds.length}/{MAX_COMPARE_SLOTS}</span>
             <span>selected</span>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">

@@ -83,18 +83,18 @@ export const ScoringReferenceView: React.FC = () => {
             ROUND((Item_Weight / Section_Weight_Sum) * Category_Points, 1)
           </pre>
           <div className="text-[11px] text-slate-500">
-            Baseline Category Points: Core = 700 · Must Have = 200 · Feel Good = 100.
+            Baseline Category Points: Core Mechanicals = 700 · Must Have Features = 200 · Feel Good Features = 100.
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <div className="text-xs text-slate-500">03. Value for Money (VFM % &amp; Trend)</div>
+          <div className="text-xs text-slate-500">03. Value for Money (VFM % &amp; Score)</div>
           <h2 className="font-display text-lg font-bold text-slate-900">
             Benchmark &amp; Price Trendline
           </h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             <strong>VFM %</strong> anchors <span className="font-mono">5.0 pts/₹L</span> as{' '}
-            <span className="font-mono">100%</span>. <strong>VFM Trend</strong> measures how far a
+            <span className="font-mono">100%</span>. <strong>VFM Score</strong> measures how far a
             variant beats (or trails) the logarithmic price trendline under your active{' '}
             <span className="font-mono tabular-nums">
               {weights.pillars.core}:{weights.pillars.mustHave}:{weights.pillars.feelGood}
@@ -104,7 +104,7 @@ export const ScoringReferenceView: React.FC = () => {
           <pre className="bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-xs text-slate-900 overflow-x-auto leading-relaxed">
 {`VFM %     = (Total_Score / Price_L / 5) * 100
 Expected  = ${vfmRegression.intercept.toFixed(3)} + (${vfmRegression.slope.toFixed(3)} * ln(Price_L))
-VFM Trend = Total_Score - Expected`}
+VFM Score = Total_Score - Expected`}
           </pre>
           <div className="text-[11px] text-slate-500 font-mono tabular-nums">
             Fit: {vfmRegression.scopeLabel} · n = {vfmRegression.sampleSize} · R² = {vfmRegression.rSquared.toFixed(3)}
@@ -118,7 +118,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-xs font-bold text-slate-900">
-              A. Core Parameters ({weights.pillars.core}% · {CORE_META.length} items)
+              A. Core Mechanicals ({weights.pillars.core}% · {CORE_META.length} items)
             </h3>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {coreSum}
@@ -147,7 +147,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-xs font-bold text-slate-900">
-              B. Must Have ({weights.pillars.mustHave}% · {MUST_HAVE_META.length} items)
+              B. Must Have Features ({weights.pillars.mustHave}% · {MUST_HAVE_META.length} items)
             </h3>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {mustSum}
@@ -174,7 +174,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-xs font-bold text-slate-900">
-              C. Feel Good ({weights.pillars.feelGood}% · {FEEL_GOOD_META.length} items)
+              C. Feel Good Features ({weights.pillars.feelGood}% · {FEEL_GOOD_META.length} items)
             </h3>
             <span className="font-mono tabular-nums text-[11px] text-slate-500">
               Sum {feelSum}
@@ -203,7 +203,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="border-b border-slate-200 pb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900">
-              A. Core Category Rubrics (70% Default)
+              A. Core Mechanicals Rubrics (70% Default)
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Formula-driven and standardized mechanical rubrics (0–10 scale).
@@ -561,7 +561,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="border-b border-slate-200 pb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900">
-              B. Must Have Category Rubrics (20% Default)
+              B. Must Have Features Rubrics (20% Default)
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Standardized 0–10 rubrics for multi-tier Must Have, Important, and Safety Useful features.
@@ -754,7 +754,7 @@ VFM Trend = Total_Score - Expected`}
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
               <div>
                 <h3 className="font-display text-sm font-bold text-slate-900">
-                  7. Fog Lights (Additive)
+                  7. Fog Lights (Base + Bulb Modifier)
                 </h3>
                 <div className="text-[11px] text-slate-500 mt-0.5">Safety Useful · Wt {weights.mustHaveWeights.fogLights}</div>
               </div>
@@ -769,9 +769,17 @@ VFM Trend = Total_Score - Expected`}
                   <strong className="text-slate-900">Front Only:</strong> {fmt(t.fogLights.frontOnly)} ({fmtPts(t.fogLights.frontOnly, weights.mustHaveWeights.fogLights)} pts)
                 </div>
               </div>
-              <div className="flex items-center justify-between text-[11px] md:border-l md:border-slate-100 md:pl-4 text-slate-500">
-                <span>None: {fmt(t.fogLights.none)} pts</span>
-                <span>Edit tier points in Admin Panel</span>
+              <div className="space-y-2 md:border-l md:border-slate-100 md:pl-4">
+                <div>
+                  <strong className="text-slate-900">Bulb Type:</strong> LED (full, 0) ·{' '}
+                  <span className="text-red-700 font-medium">
+                    Halogen fog lights ({fmt(t.fogLights.halogenPenalty)})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>None: {fmt(t.fogLights.none)} pts · Floor 0.0</span>
+                  <span>Edit tier points in Admin Panel</span>
+                </div>
               </div>
             </div>
           </div>
@@ -783,7 +791,7 @@ VFM Trend = Total_Score - Expected`}
         <div className="border-b border-slate-200 pb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900">
-              C. Feel Good Category Rubrics ({weights.pillars.feelGood}%)
+              C. Feel Good Features Rubrics ({weights.pillars.feelGood}%)
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Standardized 0–10 rubrics for multi-tier Good to Have and Luxe features.

@@ -1051,12 +1051,12 @@ export const VERIFIED_CORE_PROFILES: Record<string, CoreProfileData> = {
     "groundClearanceMm": 200,
     "bootSpaceL": 447,
     "engineLabel": "4C Turbo",
-    "txLabel": "DCT wet",
+    "txLabel": "DCT dry",
     "ncapRating": "5★ (BNCAP)",
     "aop": 31.7,
     "cop": 45,
     "scores": {
-      "reliability": 7.75,
+      "reliability": 7.25,
       "enginePerformance": 9.48,
       "legroom": 9.22,
       "rearSeatWidth": 9,
@@ -1069,7 +1069,7 @@ export const VERIFIED_CORE_PROFILES: Record<string, CoreProfileData> = {
       "nvhLevels": 9,
       "safety": 9.62,
       "groundClearance": 8,
-      "transmission": 8.3
+      "transmission": 7.3
     },
     "weightedTotal65": 54.72,
     "pctScore": 84.18
@@ -18849,13 +18849,13 @@ export const VERIFIED_VARIANTS: CarVariant[] = [
     "dataSource": "verified",
     "coreProfileName": "Seltos Turbo DCT",
     "enginePerformanceScore": 9.48,
-    "transmissionScore": 8.3,
+    "transmissionScore": 7.3,
     "cylinders": 4,
-    "dctClutchType": "wet",
+    "dctClutchType": "dry",
     "verifiedScores": {
       "coreProfileName": "Seltos Turbo DCT",
       "core": {
-        "reliability": 7.75,
+        "reliability": 7.25,
         "enginePerformance": 9.48,
         "legroom": 9.22,
         "rearSeatWidth": 9,
@@ -18868,7 +18868,7 @@ export const VERIFIED_VARIANTS: CarVariant[] = [
         "nvhLevels": 9,
         "safety": 9.62,
         "groundClearance": 8,
-        "transmission": 8.3
+        "transmission": 7.3
       },
       "mustHave": {
         "infotainment": {
@@ -22002,13 +22002,13 @@ export const VERIFIED_VARIANTS: CarVariant[] = [
     "dataSource": "verified",
     "coreProfileName": "Seltos Turbo DCT",
     "enginePerformanceScore": 9.48,
-    "transmissionScore": 8.3,
+    "transmissionScore": 7.3,
     "cylinders": 4,
-    "dctClutchType": "wet",
+    "dctClutchType": "dry",
     "verifiedScores": {
       "coreProfileName": "Seltos Turbo DCT",
       "core": {
-        "reliability": 7.75,
+        "reliability": 7.25,
         "enginePerformance": 9.48,
         "legroom": 9.22,
         "rearSeatWidth": 9,
@@ -22021,7 +22021,7 @@ export const VERIFIED_VARIANTS: CarVariant[] = [
         "nvhLevels": 9,
         "safety": 9.62,
         "groundClearance": 8,
-        "transmission": 8.3
+        "transmission": 7.3
       },
       "mustHave": {
         "infotainment": {

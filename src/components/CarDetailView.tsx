@@ -1,16 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BadgeCheck, Check, ChevronRight, GitCompare } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronRight, ExternalLink, GitCompare, X } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 import { CORE_META } from '../engine/scoring';
+import { getSegmentClassification } from '../engine/segments';
 
 interface CarDetailViewProps {
   carId: string;
 }
 
 export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
-  const { carSummariesById, navigate, weights, compareIds, toggleCompare } = useScoring();
+  const { carSummariesById, navigate, weights, compareIds, toggleCompare, verifiedOnly, setVerifiedOnly } = useScoring();
   const [sortBy, setSortBy] = useState<'price' | 'score' | 'vfm' | 'trend'>('score');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'verified' | 'auto'>('all');
+  const [selectedPowertrainKey, setSelectedPowertrainKey] = useState<string | null>(null);
+  const [coreSectionOpen, setCoreSectionOpen] = useState<boolean>(true);
+
+  const effectiveSourceFilter: 'all' | 'verified' | 'auto' = verifiedOnly ? 'verified' : sourceFilter;
+  const handleSourceChange = (next: 'all' | 'verified' | 'auto') => {
+    setSourceFilter(next);
+    if (next !== 'verified' && verifiedOnly) {
+      setVerifiedOnly(false);
+    }
+  };
 
   const summary = carSummariesById[carId];
   const pillarSum = weights.pillars.core + weights.pillars.mustHave + weights.pillars.feelGood;
@@ -28,11 +39,22 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
     };
   }, [summary]);
 
+  const getPowertrainKey = (v: {
+    powertrain: string;
+    transmission: string;
+    powerBhp: number;
+    torqueNm: number;
+    batteryKwh?: number;
+  }) => `${v.powertrain}|${v.transmission}|${v.powerBhp}|${v.torqueNm}|${v.batteryKwh ?? ''}`;
+
   const sortedVariants = useMemo(() => {
     if (!summary) return [];
     const list = summary.allScoredVariants.filter((sv) => {
-      if (sourceFilter === 'verified' && !sv.isVerified) return false;
-      if (sourceFilter === 'auto' && sv.isVerified) return false;
+      if (effectiveSourceFilter === 'verified' && !sv.isVerified) return false;
+      if (effectiveSourceFilter === 'auto' && sv.isVerified) return false;
+      if (selectedPowertrainKey && getPowertrainKey(sv.variant) !== selectedPowertrainKey) {
+        return false;
+      }
       return true;
     });
     if (sortBy === 'price') {
@@ -45,7 +67,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
       return [...list].sort((a, b) => b.vfmTrendScore - a.vfmTrendScore);
     }
     return [...list].sort((a, b) => b.totalScore - a.totalScore);
-  }, [summary, sortBy, sourceFilter]);
+  }, [summary, sortBy, effectiveSourceFilter, selectedPowertrainKey]);
 
   const powertrainOptions = useMemo(() => {
     if (!summary) return [];
@@ -61,6 +83,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
       string,
       {
         key: string;
+        shortLabel: string;
         powertrain: string;
         transmission: string;
         powerBhp: number;
@@ -70,20 +93,44 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
         verifiedCount: number;
         minPrice: number;
         maxPrice: number;
+        rep: (typeof summary.allScoredVariants)[number];
       }
     >();
     for (const sv of summary.allScoredVariants) {
       const v = sv.variant;
       const key = `${v.powertrain}|${v.transmission}|${v.powerBhp}|${v.torqueNm}|${v.batteryKwh ?? ''}`;
+      const ptShort =
+        v.powertrain === 'Turbo Petrol'
+          ? 'Turbo'
+          : v.powertrain === 'NA Petrol'
+            ? 'NA'
+            : v.powertrain === 'Strong Hybrid'
+              ? 'Hybrid'
+              : v.powertrain;
+      const shortLabel =
+        v.powertrain === 'EV'
+          ? v.batteryKwh
+            ? `EV ${Math.round(v.batteryKwh)} kWh`
+            : 'EV'
+          : v.powertrain === 'Strong Hybrid' && v.transmission === 'e-CVT'
+            ? 'Hybrid'
+            : `${ptShort} ${v.transmission}`;
       const existing = map.get(key);
       if (existing) {
         existing.trimCount += 1;
         if (sv.isVerified) existing.verifiedCount += 1;
         existing.minPrice = Math.min(existing.minPrice, v.onRoadPriceLakhs);
         existing.maxPrice = Math.max(existing.maxPrice, v.onRoadPriceLakhs);
+        if (
+          (sv.isVerified && !existing.rep.isVerified) ||
+          (sv.isVerified === existing.rep.isVerified && sv.totalScore > existing.rep.totalScore)
+        ) {
+          existing.rep = sv;
+        }
       } else {
         map.set(key, {
           key,
+          shortLabel,
           powertrain: v.powertrain,
           transmission: v.transmission,
           powerBhp: v.powerBhp,
@@ -93,6 +140,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
           verifiedCount: sv.isVerified ? 1 : 0,
           minPrice: v.onRoadPriceLakhs,
           maxPrice: v.onRoadPriceLakhs,
+          rep: sv,
         });
       }
     }
@@ -123,6 +171,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
   }
 
   const { car, topVariant, bestVfmVariant, bestVfmTrendVariant, minPriceLakhs, maxPriceLakhs } = summary;
+  const lengthClass = getSegmentClassification(car.dimensionsMm?.length);
 
   // Platform Core metrics (showing min–max range across variants for engine/tx/FE)
   const coreRanges = CORE_META.map((meta) => {
@@ -144,11 +193,38 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
   const coreByKey = Object.fromEntries(coreRanges.map((c) => [c.meta.key, c]));
   const spaceKeys = ['legroom', 'rearSeatWidth', 'headroom', 'bootspace'] as const;
   const rideHandlingKeys = ['rideComfort', 'handlingStability'] as const;
-  const groupedKeySet = new Set<string>([...spaceKeys, ...rideHandlingKeys]);
+  const cabinSafetyKeys = ['interiorQuality', 'nvhLevels', 'safety', 'groundClearance'] as const;
+  const powertrainKeys = [
+    'reliability',
+    'enginePerformance',
+    'fuelEfficiency',
+    'transmission',
+  ] as const;
 
-  const spaceItems = spaceKeys.map((k) => coreByKey[k]).filter(Boolean);
-  const rideHandlingItems = rideHandlingKeys.map((k) => coreByKey[k]).filter(Boolean);
-  const standaloneItems = coreRanges.filter((c) => !groupedKeySet.has(c.meta.key));
+  const shortCoreLabel: Record<string, string> = {
+    reliability: 'Reliability',
+    enginePerformance: 'Engine Performance',
+    fuelEfficiency: 'Fuel Efficiency',
+    transmission: 'Transmission',
+    interiorQuality: 'Interior Quality & Fit',
+    nvhLevels: 'NVH / Cabin Silence',
+    safety: 'Structural Safety',
+    groundClearance: 'Ground Clearance',
+    legroom: 'Legroom',
+    rearSeatWidth: 'Rear Seat Width',
+    headroom: 'Headroom',
+    bootspace: 'Bootspace',
+    rideComfort: 'Ride Comfort',
+    handlingStability: 'Handling & Stability',
+  };
+
+  const scoreToneClass = (val: number) => {
+    if (val >= 9.0) return 'text-emerald-700 font-semibold';
+    if (val >= 7.5) return 'text-slate-900 font-semibold';
+    if (val >= 6.0) return 'text-slate-700 font-medium';
+    if (val >= 4.5) return 'text-amber-700 font-medium';
+    return 'text-red-700 font-medium';
+  };
 
   const calcGroupStats = (keys: readonly string[]) => {
     const weightSum = keys.reduce((s, k) => s + (weights.coreWeights[k as keyof typeof weights.coreWeights] ?? 0), 0);
@@ -171,6 +247,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
 
   const spaceGroupStats = calcGroupStats(spaceKeys);
   const rideGroupStats = calcGroupStats(rideHandlingKeys);
+  const cabinGroupStats = calcGroupStats(cabinSafetyKeys);
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -206,6 +283,18 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
               <span>
                 {car.brand} · {car.segments.join(' / ')} · {car.bodyStyle}
               </span>
+              {lengthClass && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    className="font-mono tabular-nums text-slate-200 font-medium cursor-help"
+                    title={`${lengthClass.title} (${lengthClass.rangeLabel}) — ${lengthClass.description}`}
+                  >
+                    {lengthClass.code}
+                    {car.dimensionsMm?.length ? ` (${car.dimensionsMm.length} mm)` : ''}
+                  </span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               {summary.hasVerified ? (
                 <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
@@ -214,6 +303,20 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
                 </span>
               ) : (
                 <span className="text-slate-400">Auto-generated (unverified estimate)</span>
+              )}
+              {car.sourceUrl && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <a
+                    href={car.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 hover:underline font-medium"
+                  >
+                    CarWale
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                </>
               )}
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
@@ -258,7 +361,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
             </div>
             <div className="h-12 w-px bg-slate-700" />
             <div>
-              <div className="text-xs text-slate-400">Best VFM Trend</div>
+              <div className="text-xs text-slate-400">Best VFM Score</div>
               <div className="font-mono tabular-nums text-2xl font-bold text-amber-300">
                 {bestVfmTrendVariant.vfmTrendScore > 0 ? '+' : ''}
                 {bestVfmTrendVariant.vfmTrendScore.toFixed(1)}
@@ -279,25 +382,13 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
         </div>
 
         {/* Core Hardware Specs Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-5 border-t border-slate-800 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-800 text-xs">
           <div>
             <div className="text-slate-400">On-Road Price Range</div>
             <div className="font-mono tabular-nums text-sm font-semibold text-white mt-0.5">
               {minPriceLakhs === maxPriceLakhs
                 ? `₹${minPriceLakhs.toFixed(2)}L`
                 : `₹${minPriceLakhs.toFixed(2)}–${maxPriceLakhs.toFixed(2)}L`}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">Ground Clearance</div>
-            <div className="font-mono tabular-nums text-sm font-semibold text-white mt-0.5">
-              {car.groundClearanceMm} mm
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">Boot Space</div>
-            <div className="font-mono tabular-nums text-sm font-semibold text-white mt-0.5">
-              {car.bootSpaceL} L
             </div>
           </div>
           <div>
@@ -310,204 +401,398 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
             <div className="text-slate-400">Safety Rating</div>
             <div className="text-sm font-semibold text-white mt-0.5">{car.ncapRating}</div>
           </div>
-          <div>
-            <div className="text-slate-400">Active Pillar Split</div>
-            <div className="font-mono tabular-nums text-sm font-semibold text-white mt-0.5">
-              {weights.pillars.core}:{weights.pillars.mustHave}:{weights.pillars.feelGood}
-            </div>
-          </div>
         </div>
-        {car.dimensionsMm && (
-          <div className="pt-3 border-t border-slate-800/70 text-xs text-slate-400 flex flex-wrap gap-x-5 gap-y-1 font-mono tabular-nums">
-            <span>
-              L × W × H: <strong className="text-slate-200">{car.dimensionsMm.length} × {car.dimensionsMm.width} × {car.dimensionsMm.height} mm</strong>
-            </span>
-            {car.dimensionsMm.wheelbase > 0 && (
+
+        {/* Dimensions, Wheelbase, Ground Clearance & Boot Space */}
+        <div className="pt-3 border-t border-slate-800/70 text-xs text-slate-400 flex flex-wrap gap-x-6 gap-y-1.5 font-mono tabular-nums">
+          {car.dimensionsMm && (
+            <>
               <span>
-                Wheelbase: <strong className="text-slate-200">{car.dimensionsMm.wheelbase} mm</strong>
+                L × W × H:{' '}
+                <strong className="text-slate-200">
+                  {car.dimensionsMm.length} × {car.dimensionsMm.width} × {car.dimensionsMm.height} mm
+                </strong>
               </span>
-            )}
-          </div>
-        )}
+              {car.dimensionsMm.wheelbase > 0 && (
+                <span>
+                  Wheelbase: <strong className="text-slate-200">{car.dimensionsMm.wheelbase} mm</strong>
+                </span>
+              )}
+            </>
+          )}
+          <span>
+            Ground Clearance: <strong className="text-slate-200">{car.groundClearanceMm} mm</strong>
+          </span>
+          <span>
+            Boot Space: <strong className="text-slate-200">{car.bootSpaceL} L</strong>
+          </span>
+        </div>
+
         {powertrainOptions.length > 0 && (
           <div className="pt-4 border-t border-slate-800/70 space-y-2.5">
-            <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-              Engine &amp; Transmission Options ({powertrainOptions.length})
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+                Engine &amp; Transmission Options ({powertrainOptions.length}) ·{' '}
+                <span className="normal-case tracking-normal text-slate-500">
+                  Click to filter trims
+                </span>
+              </div>
+              {selectedPowertrainKey && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedPowertrainKey(null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  Clear trim filter
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-              {powertrainOptions.map((opt) => (
-                <div
-                  key={opt.key}
-                  className="bg-slate-800/60 border border-slate-700/70 rounded-lg px-3 py-2 text-xs space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">
-                      {opt.powertrain} · {opt.transmission}
-                    </span>
-                    <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
-                      {opt.trimCount} {opt.trimCount === 1 ? 'trim' : 'trims'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 font-mono tabular-nums">
-                    <span>
-                      {opt.powerBhp} bhp / {opt.torqueNm} Nm
-                      {opt.batteryKwh ? ` · ${opt.batteryKwh} kWh` : ''}
-                    </span>
-                    <span className="text-slate-400 shrink-0">
-                      {opt.minPrice === opt.maxPrice
-                        ? `₹${opt.minPrice.toFixed(1)}L`
-                        : `₹${opt.minPrice.toFixed(1)}–${opt.maxPrice.toFixed(1)}L`}
-                    </span>
-                  </div>
-                </div>
-              ))}
+              {powertrainOptions.map((opt) => {
+                const isSelected = selectedPowertrainKey === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setSelectedPowertrainKey((prev) => (prev === opt.key ? null : opt.key))
+                    }
+                    className={`text-left rounded-lg px-3 py-2 text-xs space-y-1 border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-emerald-950/70 border-emerald-400 ring-1 ring-emerald-400/40'
+                        : 'bg-slate-800/60 border-slate-700/70 hover:bg-slate-800 hover:border-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">
+                        {opt.powertrain} · {opt.transmission}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums text-[11px] shrink-0 ${
+                          isSelected ? 'text-emerald-300 font-semibold' : 'text-slate-400'
+                        }`}
+                      >
+                        {opt.trimCount} {opt.trimCount === 1 ? 'trim' : 'trims'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 font-mono tabular-nums">
+                      <span>
+                        {opt.powerBhp} bhp / {opt.torqueNm} Nm
+                        {opt.batteryKwh ? ` · ${opt.batteryKwh} kWh` : ''}
+                      </span>
+                      <span className="text-slate-400 shrink-0">
+                        {opt.minPrice === opt.maxPrice
+                          ? `₹${opt.minPrice.toFixed(1)}L`
+                          : `₹${opt.minPrice.toFixed(1)}–${opt.maxPrice.toFixed(1)}L`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </section>
 
-      {/* Core Mechanical Scores Breakdown */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-slate-900">
-              Core Mechanicals &amp; Platform Scores
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Weighted at {weights.pillars.core}% of Total Score · Normalized across {CORE_META.length} parameters
-            </p>
+      {/* Core Mechanical Scores Breakdown — Collapsible, Open by Default */}
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setCoreSectionOpen((open) => !open)}
+          aria-expanded={coreSectionOpen}
+          className={`w-full px-5 py-4 text-left flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors cursor-pointer ${
+            coreSectionOpen ? 'border-b border-slate-200' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-slate-400 shrink-0">
+              {coreSectionOpen ? (
+                <ChevronDown className="w-4 h-4" />
+              ) : (
+                <ChevronRight className="w-4 h-4" />
+              )}
+            </span>
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">
+                Core Mechanicals &amp; Platform Scores
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {weights.pillars.core}% of Total Score · Split into shared platform metrics and exact engine/gearbox scores
+              </p>
+            </div>
           </div>
-          <div className="text-xs font-mono tabular-nums text-slate-600">
-            Top Core Score: <strong className="text-slate-900">{topVariant.corePct.toFixed(1)}%</strong>
+          <div className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
+            Top Core Mechanicals: <strong className="text-slate-900">{topVariant.corePct.toFixed(1)}%</strong>
           </div>
-        </div>
+        </button>
 
-        {/* Standalone Core Parameters */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {standaloneItems.map(({ meta, min, max, effectiveWeight }) => {
-            const avg = (min + max) / 2;
-            const pct = Math.min(100, Math.max(0, avg * 10));
-            return (
-              <div key={meta.key} className="border border-slate-200 rounded-lg p-3.5 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-800">{meta.label}</div>
-                  <span className="font-mono tabular-nums text-xs font-bold text-slate-900 shrink-0">
-                    {min === max ? min.toFixed(1) : `${min.toFixed(1)}–${max.toFixed(1)}`}
+        {coreSectionOpen && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200">
+          {/* Left: Shared Platform Scores (compact rows, no nested cards or clipped bars) */}
+          <div className="xl:col-span-6 p-5 space-y-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Shared Platform Scores
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+              {/* Group: Space & Dimensions */}
+              <div>
+                <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-200">
+                  <span className="text-xs font-bold text-slate-900">Space &amp; Dimensions</span>
+                  <span className="font-mono tabular-nums text-xs font-semibold text-slate-800">
+                    {spaceGroupStats.min === spaceGroupStats.max
+                      ? `${spaceGroupStats.min.toFixed(1)}`
+                      : `${spaceGroupStats.min.toFixed(1)}–${spaceGroupStats.max.toFixed(1)}`}
+                    <span className="text-[10px] font-normal text-slate-400 ml-1">
+                      wt {spaceGroupStats.weightSum}
+                    </span>
                   </span>
                 </div>
-                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-slate-900 rounded-full"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Weight: {weights.coreWeights[meta.key]}</span>
-                  <span className="font-mono tabular-nums">Eff: {effectiveWeight.toFixed(1)}/1000</span>
+                <div className="divide-y divide-slate-100">
+                  {spaceKeys.map((k) => {
+                    const item = coreByKey[k];
+                    if (!item) return null;
+                    const display =
+                      item.min === item.max
+                        ? item.min.toFixed(1)
+                        : `${item.min.toFixed(1)}–${item.max.toFixed(1)}`;
+                    return (
+                      <div key={k} className="flex items-center justify-between gap-3 py-2 text-xs">
+                        <span className="text-slate-700">{shortCoreLabel[k] ?? item.meta.label}</span>
+                        <div className="flex items-baseline gap-2.5 shrink-0 font-mono tabular-nums">
+                          <span className="text-[10px] text-slate-400">
+                            wt {weights.coreWeights[item.meta.key]}
+                          </span>
+                          <span className={`w-12 text-right ${scoreToneClass(item.max)}`}>
+                            {display}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Grouped Core Sub-Categories */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Space & Dimensions Group */}
-          <div className="lg:col-span-8 bg-slate-50/70 border border-slate-200 rounded-lg p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
-              <div>
-                <h3 className="text-xs font-bold text-slate-900">Space &amp; Dimensions</h3>
-                <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
-                  Combined Weight: {spaceGroupStats.weightSum} · Eff: {spaceGroupStats.effSum.toFixed(1)}/1000
+              {/* Group: Ride & Handling + Cabin & Safety */}
+              <div className="space-y-5">
+                <div>
+                  <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-200">
+                    <span className="text-xs font-bold text-slate-900">Ride &amp; Handling</span>
+                    <span className="font-mono tabular-nums text-xs font-semibold text-slate-800">
+                      {rideGroupStats.min === rideGroupStats.max
+                        ? `${rideGroupStats.min.toFixed(1)}`
+                        : `${rideGroupStats.min.toFixed(1)}–${rideGroupStats.max.toFixed(1)}`}
+                      <span className="text-[10px] font-normal text-slate-400 ml-1">
+                        wt {rideGroupStats.weightSum}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {rideHandlingKeys.map((k) => {
+                      const item = coreByKey[k];
+                      if (!item) return null;
+                      const display =
+                        item.min === item.max
+                          ? item.min.toFixed(1)
+                          : `${item.min.toFixed(1)}–${item.max.toFixed(1)}`;
+                      return (
+                        <div key={k} className="flex items-center justify-between gap-3 py-2 text-xs">
+                          <span className="text-slate-700">{shortCoreLabel[k] ?? item.meta.label}</span>
+                          <div className="flex items-baseline gap-2.5 shrink-0 font-mono tabular-nums">
+                            <span className="text-[10px] text-slate-400">
+                              wt {weights.coreWeights[item.meta.key]}
+                            </span>
+                            <span className={`w-12 text-right ${scoreToneClass(item.max)}`}>
+                              {display}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-slate-200">
+                    <span className="text-xs font-bold text-slate-900">Cabin, Safety &amp; Clearance</span>
+                    <span className="font-mono tabular-nums text-xs font-semibold text-slate-800">
+                      {cabinGroupStats.min === cabinGroupStats.max
+                        ? `${cabinGroupStats.min.toFixed(1)}`
+                        : `${cabinGroupStats.min.toFixed(1)}–${cabinGroupStats.max.toFixed(1)}`}
+                      <span className="text-[10px] font-normal text-slate-400 ml-1">
+                        wt {cabinGroupStats.weightSum}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {cabinSafetyKeys.map((k) => {
+                      const item = coreByKey[k];
+                      if (!item) return null;
+                      const display =
+                        item.min === item.max
+                          ? item.min.toFixed(1)
+                          : `${item.min.toFixed(1)}–${item.max.toFixed(1)}`;
+                      return (
+                        <div key={k} className="flex items-center justify-between gap-3 py-2 text-xs">
+                          <span className="text-slate-700">{shortCoreLabel[k] ?? item.meta.label}</span>
+                          <div className="flex items-baseline gap-2.5 shrink-0 font-mono tabular-nums">
+                            <span className="text-[10px] text-slate-400">
+                              wt {weights.coreWeights[item.meta.key]}
+                            </span>
+                            <span className={`w-12 text-right ${scoreToneClass(item.max)}`}>
+                              {display}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-              <span className="font-mono tabular-nums text-xs font-bold text-slate-900">
-                {spaceGroupStats.min === spaceGroupStats.max
-                  ? `${spaceGroupStats.min.toFixed(2)} / 10`
-                  : `${spaceGroupStats.min.toFixed(2)}–${spaceGroupStats.max.toFixed(2)} / 10`}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {spaceItems.map(({ meta, min, max, effectiveWeight }) => {
-                const avg = (min + max) / 2;
-                const pct = Math.min(100, Math.max(0, avg * 10));
-                return (
-                  <div key={meta.key} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-xs font-semibold text-slate-800">{meta.label}</div>
-                      <span className="font-mono tabular-nums text-xs font-bold text-slate-900 shrink-0">
-                        {min === max ? min.toFixed(1) : `${min.toFixed(1)}–${max.toFixed(1)}`}
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-slate-900 rounded-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Weight: {weights.coreWeights[meta.key]}</span>
-                      <span className="font-mono tabular-nums">Eff: {effectiveWeight.toFixed(1)}/1000</span>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </div>
 
-          {/* Ride & Handling Group */}
-          <div className="lg:col-span-4 bg-slate-50/70 border border-slate-200 rounded-lg p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
-              <div>
-                <h3 className="text-xs font-bold text-slate-900">Ride &amp; Handling</h3>
-                <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
-                  Combined Weight: {rideGroupStats.weightSum} · Eff: {rideGroupStats.effSum.toFixed(1)}/1000
-                </div>
+          {/* Right: Powertrain-Dependent Scores (exact per engine/gearbox, no vague ranges) */}
+          <div className="xl:col-span-6 p-5 space-y-3 bg-slate-50/40">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                By Engine &amp; Gearbox ({powertrainOptions.length})
               </div>
-              <span className="font-mono tabular-nums text-xs font-bold text-slate-900">
-                {rideGroupStats.min === rideGroupStats.max
-                  ? `${rideGroupStats.min.toFixed(2)} / 10`
-                  : `${rideGroupStats.min.toFixed(2)}–${rideGroupStats.max.toFixed(2)} / 10`}
+              <span className="text-[11px] text-slate-400">
+                Click a column to inspect its top trim
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-3">
-              {rideHandlingItems.map(({ meta, min, max, effectiveWeight }) => {
-                const avg = (min + max) / 2;
-                const pct = Math.min(100, Math.max(0, avg * 10));
-                return (
-                  <div key={meta.key} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-xs font-semibold text-slate-800">{meta.label}</div>
-                      <span className="font-mono tabular-nums text-xs font-bold text-slate-900 shrink-0">
-                        {min === max ? min.toFixed(1) : `${min.toFixed(1)}–${max.toFixed(1)}`}
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-slate-900 rounded-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Weight: {weights.coreWeights[meta.key]}</span>
-                      <span className="font-mono tabular-nums">Eff: {effectiveWeight.toFixed(1)}/1000</span>
-                    </div>
-                  </div>
-                );
-              })}
+
+            <div className="overflow-x-auto -mx-1 px-1">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="py-2 pr-3 font-medium text-slate-500 whitespace-nowrap align-bottom">
+                      Metric
+                    </th>
+                    {powertrainOptions.map((opt) => (
+                      <th
+                        key={opt.key}
+                        className="py-2 px-2.5 text-right whitespace-nowrap align-bottom"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate({ view: 'variant', variantId: opt.rep.variant.id })
+                          }
+                          className="group cursor-pointer text-right inline-block"
+                          title={`Open ${opt.rep.car.brand} ${opt.rep.variant.fullName}`}
+                        >
+                          <div className="font-semibold text-slate-900 group-hover:underline">
+                            {opt.shortLabel}
+                          </div>
+                          <div className="font-mono tabular-nums text-[10px] font-normal text-slate-400">
+                            {opt.powerBhp} bhp
+                          </div>
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {powertrainKeys.map((k) => {
+                    const values = powertrainOptions.map((opt) => {
+                      const d = opt.rep.details.find((x) => x.key === k);
+                      return d ? d.rawScoreOutOf10 : 0;
+                    });
+                    const bestVal = Math.max(...values);
+                    const hasSpread = values.length > 1 && Math.max(...values) - Math.min(...values) > 0.05;
+                    return (
+                      <tr key={k}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          <div className="text-slate-700 font-medium">{shortCoreLabel[k]}</div>
+                          <div className="font-mono tabular-nums text-[10px] text-slate-400">
+                            wt {weights.coreWeights[k]}
+                          </div>
+                        </td>
+                        {powertrainOptions.map((opt, idx) => {
+                          const val = values[idx];
+                          const isBest = hasSpread && Math.abs(val - bestVal) < 0.01;
+                          return (
+                            <td
+                              key={opt.key}
+                              className="py-2.5 px-2.5 text-right font-mono tabular-nums whitespace-nowrap"
+                            >
+                              <span
+                                className={`${
+                                  isBest ? 'text-emerald-700 font-bold' : scoreToneClass(val)
+                                }`}
+                              >
+                                {val.toFixed(1)}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                  <tr className="border-t border-slate-300 bg-white/70">
+                    <td className="py-2.5 pr-3 whitespace-nowrap font-bold text-slate-900">
+                      Core Total %
+                    </td>
+                    {powertrainOptions.map((opt) => {
+                      const bestCorePct = Math.max(...powertrainOptions.map((o) => o.rep.corePct));
+                      const isBest =
+                        powertrainOptions.length > 1 &&
+                        Math.abs(opt.rep.corePct - bestCorePct) < 0.01;
+                      return (
+                        <td
+                          key={opt.key}
+                          className="py-2.5 px-2.5 text-right font-mono tabular-nums whitespace-nowrap"
+                        >
+                          <div
+                            className={`font-bold ${
+                              isBest ? 'text-emerald-700' : 'text-slate-900'
+                            }`}
+                          >
+                            {opt.rep.corePct.toFixed(1)}%
+                          </div>
+                          <div className="text-[10px] font-normal text-slate-400">
+                            {opt.trimCount} {opt.trimCount === 1 ? 'trim' : 'trims'}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
+        )}
       </section>
 
       {/* All Variants Matrix for This Car */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-slate-900">
-              {sourceFilter === 'all'
-                ? `All ${summary.variantCount} Evaluated Variants`
-                : `${sortedVariants.length} of ${summary.variantCount} Variants`}
+            <h2 className="font-display text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+              <span>
+                {effectiveSourceFilter === 'all' && !selectedPowertrainKey
+                  ? `All ${summary.variantCount} Evaluated Variants`
+                  : `${sortedVariants.length} of ${summary.variantCount} Variants`}
+              </span>
+              {selectedPowertrainKey && (() => {
+                const activeOpt = powertrainOptions.find((o) => o.key === selectedPowertrainKey);
+                if (!activeOpt) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPowertrainKey(null)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-sans font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 cursor-pointer"
+                  >
+                    {activeOpt.powertrain} · {activeOpt.transmission} ({activeOpt.powerBhp} bhp)
+                    <X className="w-3 h-3" />
+                  </button>
+                );
+              })()}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Click any variant row to audit its Must Have, Feel Good, and Fuel Efficiency rubrics.
@@ -521,9 +806,9 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
             >
               <button
                 type="button"
-                onClick={() => setSourceFilter('all')}
+                onClick={() => handleSourceChange('all')}
                 className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                  sourceFilter === 'all'
+                  effectiveSourceFilter === 'all'
                     ? 'bg-white text-slate-900 font-semibold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -532,9 +817,9 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
               </button>
               <button
                 type="button"
-                onClick={() => setSourceFilter('verified')}
+                onClick={() => handleSourceChange('verified')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                  sourceFilter === 'verified'
+                  effectiveSourceFilter === 'verified'
                     ? 'bg-white text-emerald-800 font-semibold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -544,9 +829,9 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
               </button>
               <button
                 type="button"
-                onClick={() => setSourceFilter('auto')}
+                onClick={() => handleSourceChange('auto')}
                 className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                  sourceFilter === 'auto'
+                  effectiveSourceFilter === 'auto'
                     ? 'bg-white text-slate-900 font-semibold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -590,7 +875,7 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
                   sortBy === 'trend' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600'
                 }`}
               >
-                By Trend
+                By VFM Score
               </button>
             </div>
           </div>
@@ -599,11 +884,16 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
         {sortedVariants.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <p className="text-sm text-slate-600">
-              No {sourceFilter === 'verified' ? 'verified' : 'auto-generated'} variants found for this model.
+              {effectiveSourceFilter === 'verified' && sourceCounts.verified === 0
+                ? 'No verified variants exist for this model yet.'
+                : 'No variants match the active filters.'}
             </p>
             <button
               type="button"
-              onClick={() => setSourceFilter('all')}
+              onClick={() => {
+                handleSourceChange('all');
+                setSelectedPowertrainKey(null);
+              }}
               className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg cursor-pointer"
             >
               Show All Variants
@@ -617,12 +907,12 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
                 <th className="py-2.5 pl-4 pr-3">Variant &amp; Powertrain</th>
                 <th className="py-2.5 px-3 text-right">On-Road</th>
                 <th className="py-2.5 px-3 text-right">Fuel Eff.</th>
-                <th className="py-2.5 px-3 text-right">Core %</th>
-                <th className="py-2.5 px-3 text-right">Must Have %</th>
-                <th className="py-2.5 px-3 text-right">Feel Good %</th>
+                <th className="py-2.5 px-3 text-right">Core Mechanicals %</th>
+                <th className="py-2.5 px-3 text-right">Must Have Features %</th>
+                <th className="py-2.5 px-3 text-right">Feel Good Features %</th>
                 <th className="py-2.5 px-3 text-right">Total /100</th>
                 <th className="py-2.5 px-3 text-right">VFM %</th>
-                <th className="py-2.5 pl-3 pr-4 text-right">VFM Trend</th>
+                <th className="py-2.5 pl-3 pr-4 text-right">VFM Score</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -688,6 +978,24 @@ export const CarDetailView: React.FC<CarDetailViewProps> = ({ carId }) => {
                         </span>
                         {sv.variant.batteryKwh ? ` · ${sv.variant.batteryKwh} kWh` : ''}
                       </div>
+                      {sv.variant.reviewerNote && (
+                        <div className="mt-1 text-[11px] leading-snug text-slate-600 max-w-md space-y-0.5">
+                          {sv.variant.reviewerNote.missing &&
+                            sv.variant.reviewerNote.missing.length > 0 && (
+                              <div className="truncate" title={`Missing: ${sv.variant.reviewerNote.missing.join(', ')}`}>
+                                <span className="font-semibold text-amber-800">NO:</span>{' '}
+                                {sv.variant.reviewerNote.missing.join(', ')}
+                              </div>
+                            )}
+                          {sv.variant.reviewerNote.highlights &&
+                            sv.variant.reviewerNote.highlights.length > 0 && (
+                              <div className="truncate" title={`Includes: ${sv.variant.reviewerNote.highlights.join(', ')}`}>
+                                <span className="font-semibold text-emerald-800">YES:</span>{' '}
+                                {sv.variant.reviewerNote.highlights.join(', ')}
+                              </div>
+                            )}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums text-xs font-medium text-slate-800 whitespace-nowrap">
                       ₹{sv.variant.onRoadPriceLakhs.toFixed(2)}L

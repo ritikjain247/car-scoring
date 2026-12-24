@@ -8,6 +8,7 @@ import {
   Transmission,
   VariantRubrics,
 } from '../types/car';
+import { formatStandardVariantName } from '../engine/naming';
 import {
   NEW_VERIFIED_CAR_MODELS,
   VERIFIED_CAR_IDS,
@@ -15,6 +16,8 @@ import {
   VERIFIED_DIMS_BY_CAR_ID,
   VERIFIED_VARIANTS,
 } from './sheetImported';
+import { applySheetModelOverrides, applySheetVariantSync } from './sheetMatrixSync';
+import { CARWALE_MODEL_URLS, CARWALE_VARIANT_SYNC } from './carwaleSyncData';
 
 const BASE_CAR_MODELS: CarModel[] = [
   {
@@ -1280,7 +1283,7 @@ const SEEDS: VariantSeed[] = [
     feel: { driveModes: true },
   },
   {
-    id: 'amaze-zx-mt', carId: 'amaze', variantName: 'VX CVT / ZX MT', price: 10.75, bracket: '10-11L',
+    id: 'amaze-zx-mt', carId: 'amaze', variantName: 'VX', price: 10.75, bracket: '10-11L',
     pt: 'NA Petrol', bhp: 89, nm: 110, tx: 'CVT', csv: ['Sedan'],
     eng: 7.2, txScore: 8.1, tier: 'upper',
     rubrics: { infotainment: { screenTier: '8_9_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: '7_digital', audio: 'standard_6' }, wheels: { sizeInches: 15, rimType: 'alloy', spareType: 'full_size' }, lighting: { headlamps: 'single_led', drls: 'led', taillights: 'led' }, adas: { tier: 'l2_cam_or_no_stopgo' } },
@@ -1408,8 +1411,8 @@ const SEEDS: VariantSeed[] = [
     feel: { paddleShifter: 'both' },
   },
   {
-    id: 'thar-axt-diesel-mt', carId: 'thar', variantName: 'AXT Diesel MT', price: 12.90, bracket: '12-13L',
-    pt: 'Diesel', bhp: 117, nm: 300, tx: 'MT', csv: ['Performance'],
+    id: 'thar-axt-diesel-mt', carId: 'thar', variantName: 'AXT RWD Diesel MT', price: 12.26, bracket: '12-13L',
+    pt: 'Diesel', bhp: 117, nm: 300, cylinders: 4, tx: 'MT', csv: ['Performance'],
     eng: 8.2, txScore: 7.4, tier: 'entry',
     rubrics: { wheels: { sizeInches: 16, rimType: 'styled_steel', spareType: 'full_size' } },
     must: { rearAc: false, hillAssist: true, driverSeatHeight: true, rearDefogger: true },
@@ -1694,9 +1697,9 @@ const SEEDS: VariantSeed[] = [
     feel: { paddleShifter: 'both' },
   },
   {
-    id: 'thar-lxt-diesel-mt', carId: 'thar', variantName: 'LXT Diesel MT', price: 15.80, bracket: '15-16L',
-    pt: 'Diesel', bhp: 130, nm: 300, tx: 'MT', csv: ['Performance'],
-    eng: 8.6, txScore: 7.5, tier: 'mid',
+    id: 'thar-lxt-diesel-mt', carId: 'thar', variantName: 'LXT RWD Diesel MT', price: 15.80, bracket: '15-16L',
+    pt: 'Diesel', bhp: 117, nm: 300, cylinders: 4, tx: 'MT', csv: ['Performance'],
+    eng: 8.2, txScore: 7.5, tier: 'mid',
     rubrics: { infotainment: { screenTier: '10_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: 'semi_digital', audio: 'standard_6' }, wheels: { sizeInches: 18, rimType: 'alloy', spareType: 'full_size' } },
     must: { cruiseControl: true, hillAssist: true, tpms: true, rearAc: false },
     feel: { terrainModes: true },
@@ -1880,9 +1883,9 @@ const SEEDS: VariantSeed[] = [
     feel: { panoramicSunroof: 'none', paddleShifter: 'both', terrainModes: true, ventilatedSeats: false },
   },
   {
-    id: 'thar-lxt-petrol-tc', carId: 'thar', variantName: 'LXT Petrol TC', price: 17.75, bracket: '17-18L',
-    pt: 'Turbo Petrol', bhp: 150, nm: 320, tx: 'TC', csv: ['Performance'],
-    eng: 8.8, txScore: 8.4, tier: 'mid',
+    id: 'thar-lxt-petrol-tc', carId: 'thar', variantName: 'LXT RWD Petrol TC', price: 17.35, bracket: '17-18L',
+    pt: 'Turbo Petrol', bhp: 159, nm: 330, cylinders: 4, tx: 'TC', csv: ['Performance'],
+    eng: 9.8, txScore: 8.4, tier: 'mid',
     rubrics: { infotainment: { screenTier: '10_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: 'semi_digital', audio: 'standard_6' }, wheels: { sizeInches: 18, rimType: 'alloy', spareType: 'full_size' } },
     must: { cruiseControl: true, hillAssist: true, tpms: true, rearAc: false },
     feel: { terrainModes: true },
@@ -1990,7 +1993,7 @@ const SEEDS: VariantSeed[] = [
   {
     id: 'seltos-htk-o-turbo-dct', carId: 'seltos', variantName: 'HTK(O) Turbo DCT', price: 19.80, bracket: '19-20L',
     pt: 'Turbo Petrol', bhp: 158, nm: 253, tx: 'DCT', csv: ['Overall'],
-    eng: 9.0, txScore: 8.33, cylinders: 4, dctClutchType: 'wet', handlingOverride: 7.75, tier: 'upper',
+    eng: 9.0, txScore: 7.3, cylinders: 4, dctClutchType: 'dry', handlingOverride: 7.75, tier: 'upper',
     rubrics: { infotainment: { screenTier: '10_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: '10_nav', audio: 'standard_6' }, wheels: { sizeInches: 17, rimType: 'alloy', spareType: 'space_saver' }, lighting: { headlamps: 'single_led', drls: 'led', taillights: 'connected_led' } },
     must: { allWheelDisc: true, epbAutoHold: 'epb_autohold', rearAc: true, pushStartKeyless: true, cruiseControl: true, autoAc: true, camera360: 'reverse_guidance' },
     feel: { panoramicSunroof: 'panoramic', paddleShifter: 'both', windowSunblinds: true, driveModes: true },
@@ -2196,7 +2199,7 @@ const SEEDS: VariantSeed[] = [
   {
     id: 'seltos-htx-a-turbo-dct', carId: 'seltos', variantName: 'HTX-A Turbo DCT', price: 22.65, bracket: '22-23L',
     pt: 'Turbo Petrol', bhp: 158, nm: 253, tx: 'DCT', csv: ['Overall', 'Features'],
-    eng: 9.0, txScore: 8.33, cylinders: 4, dctClutchType: 'wet', handlingOverride: 7.75, tier: 'flagship',
+    eng: 9.0, txScore: 7.3, cylinders: 4, dctClutchType: 'dry', handlingOverride: 7.75, tier: 'flagship',
     rubrics: { infotainment: { screenTier: '12_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: '10_nav', audio: 'branded_8_sub' }, wheels: { sizeInches: 18, rimType: 'alloy', spareType: 'space_saver' }, lighting: { headlamps: 'bi_led_quad', drls: 'led', taillights: 'connected_led' }, adas: { tier: 'l2_radar_stop_go' }, electricTailgate: { tier: 'manual' } },
     must: { allWheelDisc: true, epbAutoHold: 'epb_autohold', camera360: '360', rearAc: true, pushStartKeyless: true, autoAc: true, blindSpotMonitor: true },
     feel: { panoramicSunroof: 'panoramic', ventilatedSeats: true, electricSeatMemory: 'electric_only', dualZoneAc: true, leatherette: true, paddleShifter: 'both', airPurifier: true },
@@ -2270,7 +2273,7 @@ const SEEDS: VariantSeed[] = [
   {
     id: 'seltos-gtx-a-turbo-dct', carId: 'seltos', variantName: 'GTX-A Turbo DCT', price: 23.80, bracket: '23-24L',
     pt: 'Turbo Petrol', bhp: 158, nm: 253, tx: 'DCT', csv: ['Features'],
-    eng: 9.0, txScore: 8.33, cylinders: 4, dctClutchType: 'wet', handlingOverride: 7.75, tier: 'flagship',
+    eng: 9.0, txScore: 7.3, cylinders: 4, dctClutchType: 'dry', handlingOverride: 7.75, tier: 'flagship',
     rubrics: { infotainment: { screenTier: '12_smooth', laggyPenalty: false, connectivity: 'wireless', cluster: '10_nav', audio: 'branded_8_sub' }, wheels: { sizeInches: 18, rimType: 'alloy', spareType: 'space_saver' }, lighting: { headlamps: 'bi_led_quad', drls: 'led', taillights: 'connected_led' }, adas: { tier: 'l2_radar_stop_go' }, electricTailgate: { tier: 'powered_button' } },
     must: { allWheelDisc: true, epbAutoHold: 'epb_autohold', camera360: '360', rearAc: true, pushStartKeyless: true, autoAc: true, blindSpotMonitor: true },
     feel: { panoramicSunroof: 'panoramic', ventilatedSeats: true, electricSeatMemory: 'memory', dualZoneAc: true, leatherette: true, paddleShifter: 'both', airPurifier: true },
@@ -2319,23 +2322,29 @@ const SEEDS: VariantSeed[] = [
   },
 ];
 
-// Calibrate platform Core scores & chassis specs from Core Scores CSV where available
-export const CAR_MODELS: CarModel[] = [...BASE_CAR_MODELS, ...NEW_VERIFIED_CAR_MODELS].map((car) => {
-  const verifiedCore = VERIFIED_CORE_BASE_BY_CAR_ID[car.id];
-  const verifiedDims = VERIFIED_DIMS_BY_CAR_ID[car.id];
-  return {
-    ...car,
-    hasVerifiedVariants: VERIFIED_CAR_IDS.has(car.id),
-    ...(verifiedDims
-      ? {
-          dimensionsMm: verifiedDims.dimensionsMm,
-          groundClearanceMm: verifiedDims.groundClearanceMm,
-          bootSpaceL: verifiedDims.bootSpaceL,
-          ncapRating: verifiedDims.ncapRating,
-        }
-      : {}),
-    ...(verifiedCore ? { coreBase: { ...car.coreBase, ...verifiedCore } } : {}),
-  };
+// Calibrate platform Core scores & chassis specs from Core Scores CSV where available,
+// then apply sheet segment sync (8 new models, Tata Aeris fix, dual-segment Magnite, known lengths).
+export const CAR_MODELS: CarModel[] = applySheetModelOverrides(
+  [...BASE_CAR_MODELS, ...NEW_VERIFIED_CAR_MODELS].map((car) => {
+    const verifiedCore = VERIFIED_CORE_BASE_BY_CAR_ID[car.id];
+    const verifiedDims = VERIFIED_DIMS_BY_CAR_ID[car.id];
+    return {
+      ...car,
+      hasVerifiedVariants: VERIFIED_CAR_IDS.has(car.id),
+      ...(verifiedDims
+        ? {
+            dimensionsMm: verifiedDims.dimensionsMm,
+            groundClearanceMm: verifiedDims.groundClearanceMm,
+            bootSpaceL: verifiedDims.bootSpaceL,
+            ncapRating: verifiedDims.ncapRating,
+          }
+        : {}),
+      ...(verifiedCore ? { coreBase: { ...car.coreBase, ...verifiedCore } } : {}),
+    };
+  })
+).map((car) => {
+  const sourceUrl = CARWALE_MODEL_URLS[car.id];
+  return sourceUrl ? { ...car, sourceUrl } : car;
 });
 
 const CARS_BY_ID: Record<string, CarModel> = Object.fromEntries(
@@ -2405,9 +2414,46 @@ const AUTO_VARIANTS: CarVariant[] = SEEDS.map((s) => {
       normToken(clean).length >= 3
   );
   return !nearDupe;
+}).map((v) => {
+  const carName = CARS_BY_ID[v.carId]?.name ?? v.carId;
+  const formatted = formatStandardVariantName({
+    carName,
+    rawVariantName: v.variantName,
+    powertrain: v.powertrain,
+    transmission: v.transmission,
+    batteryKwh: v.batteryKwh,
+  });
+  return {
+    ...v,
+    variantName: formatted.variantName,
+    fullName: formatted.fullName,
+  };
 });
 
-export const CAR_VARIANTS: CarVariant[] = [...VERIFIED_VARIANTS, ...AUTO_VARIANTS];
+export const CAR_VARIANTS: CarVariant[] = applySheetVariantSync(
+  CAR_MODELS,
+  [...VERIFIED_VARIANTS, ...AUTO_VARIANTS],
+  buildRubrics,
+  buildMustHave,
+  buildFeelGood
+).map((v) => {
+  const sync = CARWALE_VARIANT_SYNC[v.id];
+  if (!sync) return v;
+  if (v.isVerified) {
+    return { ...v, sourceUrl: sync.sourceUrl };
+  }
+  return {
+    ...v,
+    sourceUrl: sync.sourceUrl,
+    ...(sync.rubrics && sync.mustHave && sync.feelGood
+      ? {
+          rubrics: sync.rubrics,
+          mustHave: sync.mustHave,
+          feelGood: sync.feelGood,
+        }
+      : {}),
+  };
+});
 
 export { CARS_BY_ID };
 
@@ -2431,4 +2477,9 @@ export const PRICE_BRACKETS: PriceBracket[] = [
   '22-23L',
   '23-24L',
   '24-25L',
+  '25-26L',
+  '26-27L',
+  '27-28L',
+  '28-29L',
+  '29-30L',
 ];

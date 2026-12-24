@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, ChevronRight, Search } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Grid3x3, LayoutGrid, Search, Table2 } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
 import { Segment } from '../types/car';
+import { CoreScoresMatrix } from './CoreScoresMatrix';
+import { PriceBracketMatrix } from './PriceBracketMatrix';
+import { matchesSearchQuery } from '../engine/search';
 
 const SEGMENTS: ('All' | Segment)[] = [
   'All',
@@ -14,11 +17,23 @@ const SEGMENTS: ('All' | Segment)[] = [
   'Hatchback',
 ];
 
+type VehiclesViewMode = 'cards' | 'core' | 'matrix';
+
 export const VehiclesDirectoryView: React.FC = () => {
-  const { carSummaries, navigate, weights } = useScoring();
+  const { carSummaries, scoredVariants, navigate, weights, verifiedOnly, setVerifiedOnly } = useScoring();
+  const [viewMode, setViewMode] = useState<VehiclesViewMode>('cards');
   const [segment, setSegment] = useState<'All' | Segment>('All');
+  const [matrixSegment, setMatrixSegment] = useState<Segment>('Mid-Compact SUV');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'verified' | 'auto'>('all');
   const [query, setQuery] = useState('');
+
+  const effectiveSourceFilter: 'all' | 'verified' | 'auto' = verifiedOnly ? 'verified' : sourceFilter;
+  const handleSourceChange = (next: 'all' | 'verified' | 'auto') => {
+    setSourceFilter(next);
+    if (next !== 'verified' && verifiedOnly) {
+      setVerifiedOnly(false);
+    }
+  };
 
   const verifiedModelCount = useMemo(
     () => carSummaries.filter((cs) => cs.hasVerified).length,
@@ -26,20 +41,43 @@ export const VehiclesDirectoryView: React.FC = () => {
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return carSummaries
       .filter((cs) => {
-        if (sourceFilter === 'verified' && !cs.hasVerified) return false;
-        if (sourceFilter === 'auto' && cs.hasVerified) return false;
+        if (effectiveSourceFilter === 'verified' && !cs.hasVerified) return false;
+        if (effectiveSourceFilter === 'auto' && cs.hasVerified) return false;
         if (segment !== 'All' && !cs.car.segments.includes(segment)) return false;
-        if (q) {
-          const hay = `${cs.car.brand} ${cs.car.name} ${cs.car.bodyStyle} ${cs.car.primarySegment}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
+        return matchesSearchQuery(
+          query,
+          cs.car.brand,
+          cs.car.name,
+          cs.car.bodyStyle,
+          cs.car.primarySegment,
+          ...cs.car.segments
+        );
       })
       .sort((a, b) => b.topVariant.totalScore - a.topVariant.totalScore);
-  }, [carSummaries, segment, sourceFilter, query]);
+  }, [carSummaries, segment, effectiveSourceFilter, query]);
+
+  const filteredVariants = useMemo(() => {
+    return scoredVariants.filter((sv) => {
+      if (effectiveSourceFilter === 'verified' && !sv.isVerified) return false;
+      if (effectiveSourceFilter === 'auto' && sv.isVerified) return false;
+      if (viewMode !== 'matrix' && segment !== 'All' && !sv.car.segments.includes(segment)) return false;
+      return matchesSearchQuery(
+        query,
+        sv.car.brand,
+        sv.car.name,
+        sv.car.bodyStyle,
+        sv.car.primarySegment,
+        ...sv.car.segments,
+        sv.variant.coreProfileName,
+        sv.variant.fullName,
+        sv.variant.variantName,
+        sv.variant.powertrain,
+        sv.variant.transmission
+      );
+    });
+  }, [scoredVariants, viewMode, segment, effectiveSourceFilter, query]);
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -59,21 +97,67 @@ export const VehiclesDirectoryView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div
+            className="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200"
+            role="group"
+            aria-label="Vehicles display mode"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                viewMode === 'cards'
+                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Models
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('core')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                viewMode === 'core'
+                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              Core Scores
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (segment !== 'All') setMatrixSegment(segment);
+                setViewMode('matrix');
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                viewMode === 'matrix'
+                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Grid3x3 className="w-3.5 h-3.5" />
+              Price Matrix
+            </button>
+          </div>
+
           <div className="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200">
             <button
               type="button"
-              onClick={() => setSourceFilter('all')}
+              onClick={() => handleSourceChange('all')}
               className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                sourceFilter === 'all' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                effectiveSourceFilter === 'all' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               All ({carSummaries.length})
             </button>
             <button
               type="button"
-              onClick={() => setSourceFilter('verified')}
+              onClick={() => handleSourceChange('verified')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                sourceFilter === 'verified' ? 'bg-white text-emerald-800 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                effectiveSourceFilter === 'verified' ? 'bg-white text-emerald-800 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -81,9 +165,9 @@ export const VehiclesDirectoryView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSourceFilter('auto')}
+              onClick={() => handleSourceChange('auto')}
               className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer whitespace-nowrap ${
-                sourceFilter === 'auto' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                effectiveSourceFilter === 'auto' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Auto ({carSummaries.length - verifiedModelCount})
@@ -99,33 +183,78 @@ export const VehiclesDirectoryView: React.FC = () => {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter by brand or model..."
+              placeholder={
+                viewMode === 'core'
+                  ? 'Filter car, profile, engine...'
+                  : 'Filter by brand or model...'
+              }
               className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
             />
           </div>
         </div>
       </div>
 
-      {/* Segment Filter Bar */}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        {SEGMENTS.map((seg) => (
-          <button
-            key={seg}
-            type="button"
-            onClick={() => setSegment(seg)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              segment === seg
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {seg}
-          </button>
-        ))}
-      </div>
+      {/* Segment Filter Bar (hidden in Price Matrix where tabs live directly inside the matrix) */}
+      {viewMode !== 'matrix' && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {SEGMENTS.map((seg) => (
+            <button
+              key={seg}
+              type="button"
+              onClick={() => setSegment(seg)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                segment === seg
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {seg}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Model Grid */}
-      {filtered.length === 0 ? (
+      {/* Content */}
+      {viewMode === 'matrix' ? (
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <PriceBracketMatrix
+            variants={filteredVariants}
+            activeSegment={matrixSegment}
+            onSelectSegment={(seg) => {
+              setMatrixSegment(seg);
+              setSegment(seg);
+            }}
+            onNavigateCar={(carId) => navigate({ view: 'car', carId })}
+            onNavigateVariant={(variantId) => navigate({ view: 'variant', variantId })}
+          />
+        </section>
+      ) : viewMode === 'core' ? (
+        filteredVariants.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
+            <p className="text-sm text-slate-600">No core profiles match this filter.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSegment('All');
+                setSourceFilter('all');
+                setQuery('');
+              }}
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg cursor-pointer"
+            >
+              Show All Models
+            </button>
+          </div>
+        ) : (
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <CoreScoresMatrix
+              variants={filteredVariants}
+              weights={weights}
+              onNavigateCar={(carId) => navigate({ view: 'car', carId })}
+              onNavigateVariant={(variantId) => navigate({ view: 'variant', variantId })}
+            />
+          </section>
+        )
+      ) : filtered.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
           <p className="text-sm text-slate-600">No vehicle models match this filter.</p>
           <button

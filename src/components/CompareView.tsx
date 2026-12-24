@@ -11,8 +11,9 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useScoring } from '../context/ScoringContext';
+import { MAX_COMPARE_SLOTS, useScoring } from '../context/ScoringContext';
 import { CORE_META, FEEL_GOOD_META, MUST_HAVE_META } from '../engine/scoring';
+import { matchesSearchQuery } from '../engine/search';
 import { ScoredVariant } from '../types/car';
 
 type PriceRangeFilter =
@@ -73,6 +74,26 @@ function getWinnerIndices(values: (string | number)[], mode: 'high' | 'low' | 'n
   return winners;
 }
 
+function formatSafetyRating(raw: string): { label: string; scores?: string } {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { label: 'Untested' };
+  const scoreMatch = trimmed.match(/^(.*?)\s*\(\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*\)\s*$/);
+  if (!scoreMatch) {
+    return { label: trimmed };
+  }
+  const label = scoreMatch[1].trim() || 'Untested';
+  const adult = scoreMatch[2];
+  const child = scoreMatch[3];
+  return {
+    label,
+    scores: `Adult: ${adult} · Child: ${child}`,
+  };
+}
+
+function formatMaxPoints(maxPts: number): string {
+  return Number.isInteger(maxPts) ? String(maxPts) : maxPts.toFixed(1).replace(/\.0$/, '');
+}
+
 export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
   const {
     scoredVariants,
@@ -83,6 +104,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
     weights,
     navigate,
     showToast,
+    verifiedOnly,
   } = useScoring();
 
   const [differencesOnly, setDifferencesOnly] = useState(false);
@@ -128,7 +150,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
   // Hydrate compareIds from URL hash query param when present
   useEffect(() => {
     if (initialIds && initialIds.length > 0) {
-      const valid = initialIds.filter((id) => Boolean(scoredVariantsById[id])).slice(0, 4);
+      const valid = initialIds.filter((id) => Boolean(scoredVariantsById[id])).slice(0, MAX_COMPARE_SLOTS);
       if (valid.length > 0 && valid.join(',') !== compareIds.join(',')) {
         setCompareIds(valid);
       }
@@ -177,8 +199,8 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
   }, [pickerSegment, pickerPowertrain, pickerTransmission, pickerPriceRange, pickerStatus]);
 
   const pickerFilteredVariants = useMemo(() => {
-    const q = pickerQuery.trim().toLowerCase();
     const list = scoredVariants.filter((sv) => {
+      if (verifiedOnly && !sv.isVerified) return false;
       if (pickerStatus === 'verified' && !sv.isVerified) return false;
       if (pickerStatus === 'auto' && sv.isVerified) return false;
       if (
@@ -191,14 +213,16 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
       if (pickerPowertrain !== 'all' && sv.variant.powertrain !== pickerPowertrain) return false;
       if (pickerTransmission !== 'all' && sv.variant.transmission !== pickerTransmission) return false;
       if (!matchesPriceRange(sv.variant.onRoadPriceLakhs, pickerPriceRange)) return false;
-      if (!q) return true;
-      return (
-        sv.car.brand.toLowerCase().includes(q) ||
-        sv.car.name.toLowerCase().includes(q) ||
-        sv.variant.variantName.toLowerCase().includes(q) ||
-        sv.variant.powertrain.toLowerCase().includes(q) ||
-        sv.variant.transmission.toLowerCase().includes(q) ||
-        sv.car.primarySegment.toLowerCase().includes(q)
+      return matchesSearchQuery(
+        pickerQuery,
+        sv.car.brand,
+        sv.car.name,
+        sv.variant.fullName,
+        sv.variant.variantName,
+        sv.variant.powertrain,
+        sv.variant.transmission,
+        sv.car.primarySegment,
+        ...sv.car.segments
       );
     });
     return [...list].sort((a, b) => {
@@ -213,6 +237,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
     pickerTransmission,
     pickerPriceRange,
     pickerStatus,
+    verifiedOnly,
   ]);
 
   const pickerRelatedContext = useMemo(() => {
@@ -304,7 +329,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
     } else {
       next.push(variantId);
     }
-    setCompareIds(next.slice(0, 4));
+    setCompareIds(next.slice(0, MAX_COMPARE_SLOTS));
     setPickerOpenSlot(null);
     resetPickerState();
   };
@@ -347,6 +372,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
   const specRows: CompareRow[] = useMemo(() => {
     if (selectedVariants.length === 0) return [];
+    const safetyFormatted = selectedVariants.map((s) => formatSafetyRating(s.car.ncapRating));
     const list: CompareRow[] = [
       {
         id: 'price',
@@ -358,17 +384,31 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
       },
       {
         id: 'segment',
-        label: 'Segment & Body Style',
+        label: 'Segment',
         values: selectedVariants.map((s) => `${s.car.primarySegment} · ${s.car.bodyStyle}`),
         displayValues: selectedVariants.map((s) => s.car.primarySegment),
         secondaryValues: selectedVariants.map((s) => s.car.bodyStyle),
         winnerMode: 'none',
       },
       {
+        id: 'seating',
+        label: 'Seating Capacity',
+        values: selectedVariants.map((s) => s.car.seatingCapacity),
+        displayValues: selectedVariants.map((s) => `${s.car.seatingCapacity}-Seater`),
+        winnerMode: 'high',
+      },
+      {
         id: 'powertrain',
-        label: 'Powertrain & Gearbox',
-        values: selectedVariants.map((s) => `${s.variant.powertrain} · ${s.variant.transmission}`),
-        displayValues: selectedVariants.map((s) => `${s.variant.powertrain} · ${s.variant.transmission}`),
+        label: 'Powertrain',
+        values: selectedVariants.map((s) => s.variant.powertrain),
+        displayValues: selectedVariants.map((s) => s.variant.powertrain),
+        winnerMode: 'none',
+      },
+      {
+        id: 'gearbox',
+        label: 'Gearbox',
+        values: selectedVariants.map((s) => s.variant.transmission),
+        displayValues: selectedVariants.map((s) => s.variant.transmission),
         winnerMode: 'none',
       },
       {
@@ -386,6 +426,30 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
         winnerMode: 'high',
       },
       {
+        id: 'dims',
+        label: 'Dimensions (L × W × H)',
+        values: selectedVariants.map((s) =>
+          s.car.dimensionsMm
+            ? `${s.car.dimensionsMm.length} × ${s.car.dimensionsMm.width} × ${s.car.dimensionsMm.height} mm`
+            : '—'
+        ),
+        displayValues: selectedVariants.map((s) =>
+          s.car.dimensionsMm
+            ? `${s.car.dimensionsMm.length}×${s.car.dimensionsMm.width}×${s.car.dimensionsMm.height} mm`
+            : '—'
+        ),
+        winnerMode: 'none',
+      },
+      {
+        id: 'wheelbase',
+        label: 'Wheelbase',
+        values: selectedVariants.map((s) => s.car.dimensionsMm?.wheelbase ?? '—'),
+        displayValues: selectedVariants.map((s) =>
+          s.car.dimensionsMm?.wheelbase ? `${s.car.dimensionsMm.wheelbase} mm` : '—'
+        ),
+        winnerMode: 'high',
+      },
+      {
         id: 'gc',
         label: 'Ground Clearance',
         values: selectedVariants.map((s) => s.car.groundClearanceMm),
@@ -400,35 +464,11 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
         winnerMode: 'high',
       },
       {
-        id: 'seating',
-        label: 'Seating Capacity',
-        values: selectedVariants.map((s) => s.car.seatingCapacity),
-        displayValues: selectedVariants.map((s) => `${s.car.seatingCapacity}-Seater`),
-        winnerMode: 'high',
-      },
-      {
         id: 'ncap',
         label: 'Safety Rating',
         values: selectedVariants.map((s) => s.car.ncapRating),
-        displayValues: selectedVariants.map((s) => s.car.ncapRating),
-        winnerMode: 'none',
-      },
-      {
-        id: 'dims',
-        label: 'Dimensions (L × W × H)',
-        values: selectedVariants.map((s) =>
-          s.car.dimensionsMm
-            ? `${s.car.dimensionsMm.length} × ${s.car.dimensionsMm.width} × ${s.car.dimensionsMm.height} mm`
-            : '—'
-        ),
-        displayValues: selectedVariants.map((s) =>
-          s.car.dimensionsMm
-            ? `${s.car.dimensionsMm.length}×${s.car.dimensionsMm.width}×${s.car.dimensionsMm.height}`
-            : '—'
-        ),
-        secondaryValues: selectedVariants.map((s) =>
-          s.car.dimensionsMm?.wheelbase ? `WB ${s.car.dimensionsMm.wheelbase} mm` : undefined
-        ),
+        displayValues: safetyFormatted.map((f) => f.label),
+        secondaryValues: safetyFormatted.map((f) => f.scores),
         winnerMode: 'none',
       },
     ];
@@ -437,29 +477,38 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
   const pillarRows: CompareRow[] = useMemo(() => {
     if (selectedVariants.length === 0) return [];
+    const maxCore = wCore * 100;
+    const maxMust = wMust * 100;
+    const maxFeel = wFeel * 100;
     const list: CompareRow[] = [
       {
         id: 'corePct',
-        label: `Core (${weights.pillars.core}%)`,
+        label: 'Core Mechanicals',
         values: selectedVariants.map((s) => s.corePct),
         displayValues: selectedVariants.map((s) => `${s.corePct.toFixed(1)}%`),
-        secondaryValues: selectedVariants.map((s) => `${(s.corePct * wCore).toFixed(1)} pts`),
+        secondaryValues: selectedVariants.map(
+          (s) => `${(s.corePct * wCore).toFixed(1)} / ${formatMaxPoints(maxCore)}`
+        ),
         winnerMode: 'high',
       },
       {
         id: 'mustHavePct',
-        label: `Must Have (${weights.pillars.mustHave}%)`,
+        label: 'Must Have Features',
         values: selectedVariants.map((s) => s.mustHavePct),
         displayValues: selectedVariants.map((s) => `${s.mustHavePct.toFixed(1)}%`),
-        secondaryValues: selectedVariants.map((s) => `${(s.mustHavePct * wMust).toFixed(1)} pts`),
+        secondaryValues: selectedVariants.map(
+          (s) => `${(s.mustHavePct * wMust).toFixed(1)} / ${formatMaxPoints(maxMust)}`
+        ),
         winnerMode: 'high',
       },
       {
         id: 'feelGoodPct',
-        label: `Feel Good (${weights.pillars.feelGood}%)`,
+        label: 'Feel Good Features',
         values: selectedVariants.map((s) => s.feelGoodPct),
         displayValues: selectedVariants.map((s) => `${s.feelGoodPct.toFixed(1)}%`),
-        secondaryValues: selectedVariants.map((s) => `${(s.feelGoodPct * wFeel).toFixed(1)} pts`),
+        secondaryValues: selectedVariants.map(
+          (s) => `${(s.feelGoodPct * wFeel).toFixed(1)} / ${formatMaxPoints(maxFeel)}`
+        ),
         winnerMode: 'high',
       },
       {
@@ -470,16 +519,8 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
         winnerMode: 'high',
       },
       {
-        id: 'vfmIndex',
-        label: 'VFM % (5.0 pts/₹L = 100%)',
-        values: selectedVariants.map((s) => s.vfmIndex),
-        displayValues: selectedVariants.map((s) => `${s.vfmIndex.toFixed(0)}%`),
-        secondaryValues: selectedVariants.map((s) => `${s.vfmRatio.toFixed(2)} pts/L`),
-        winnerMode: 'high',
-      },
-      {
         id: 'vfmTrend',
-        label: 'VFM Trend (vs Price)',
+        label: 'VFM Score (vs Price)',
         values: selectedVariants.map((s) => s.vfmTrendScore),
         displayValues: selectedVariants.map(
           (s) => `${s.vfmTrendScore > 0 ? '+' : ''}${s.vfmTrendScore.toFixed(1)}`
@@ -489,7 +530,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
       },
     ];
     return differencesOnly ? list.filter((r) => areValuesDifferent(r.values)) : list;
-  }, [selectedVariants, weights.pillars, wCore, wMust, wFeel, differencesOnly]);
+  }, [selectedVariants, wCore, wMust, wFeel, differencesOnly]);
 
   const buildPillarDetailRows = (
     pillar: 'core' | 'mustHave' | 'feelGood',
@@ -539,7 +580,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
       return (
         <tr>
           <td
-            colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)}
+            colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)}
             className="py-5 px-4 text-xs text-slate-500 text-center"
           >
             All parameters in this section are identical across selected variants.
@@ -580,7 +621,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
               </td>
             );
           })}
-          {selectedVariants.length < 4 && <td className="py-2.5 px-3 bg-slate-50/30" />}
+          {selectedVariants.length < MAX_COMPARE_SLOTS && <td className="py-2.5 px-3 bg-slate-50/30" />}
         </tr>
       );
     });
@@ -595,7 +636,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
             Variant Comparison
           </h1>
           <p className="text-sm text-slate-600">
-            Compare 2 to 4 variants side by side across specs, weighted pillars, VFM metrics, and
+            Compare 2 to {MAX_COMPARE_SLOTS} variants side by side across specs, weighted pillars, VFM metrics, and
             every sub-category score.
           </p>
         </div>
@@ -642,7 +683,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
               No variants selected yet
             </h2>
             <p className="text-sm text-slate-600">
-              Pick 2 to 4 variants directly below, or click <strong>Compare</strong> on any row in
+              Pick 2 to {MAX_COMPARE_SLOTS} variants directly below, or click <strong>Compare</strong> on any row in
               the Dashboard or Car Detail pages.
             </p>
           </div>
@@ -670,7 +711,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                 onClick={() => setCompareIds(suggestedPresets.valueLeaders)}
                 className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
               >
-                Compare Top 3 VFM Trend
+                Compare Top 3 VFM Score
               </button>
             )}
           </div>
@@ -701,11 +742,11 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                       {weights.pillars.core}:{weights.pillars.mustHave}:{weights.pillars.feelGood}
                     </div>
                     <div className="text-[11px] text-slate-400 mt-1">
-                      {selectedVariants.length} of 4 slots filled
+                      {selectedVariants.length} of {MAX_COMPARE_SLOTS} slots filled
                     </div>
                   </th>
                   {selectedVariants.map((sv, idx) => (
-                    <th key={sv.variant.id} className="py-4 px-4 align-top min-w-[210px] font-normal">
+                    <th key={sv.variant.id} className="py-4 px-3.5 align-top min-w-[180px] font-normal">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
@@ -760,8 +801,8 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                       </div>
                     </th>
                   ))}
-                  {selectedVariants.length < 4 && (
-                    <th className="py-4 px-4 align-middle min-w-[165px] bg-slate-800/60">
+                  {selectedVariants.length < MAX_COMPARE_SLOTS && (
+                    <th className="py-4 px-3.5 align-middle min-w-[155px] bg-slate-800/60">
                       <button
                         type="button"
                         onClick={() => openPickerForSlot(selectedVariants.length)}
@@ -778,7 +819,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
               <tbody className="divide-y divide-slate-100">
                 {/* Key Specs & Powertrain */}
                 <tr className="bg-slate-50 border-y border-slate-200">
-                  <td colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)} className="p-0">
+                  <td colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)} className="p-0">
                     <button
                       type="button"
                       onClick={() => toggleGroup('specs')}
@@ -798,7 +839,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
                 {/* Pillar Summary */}
                 <tr className="bg-slate-50 border-y border-slate-200">
-                  <td colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)} className="p-0">
+                  <td colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)} className="p-0">
                     <button
                       type="button"
                       onClick={() => toggleGroup('pillars')}
@@ -818,7 +859,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
                 {/* Core Breakdown */}
                 <tr className="bg-slate-50 border-y border-slate-200">
-                  <td colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)} className="p-0">
+                  <td colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)} className="p-0">
                     <button
                       type="button"
                       onClick={() => toggleGroup('core')}
@@ -826,7 +867,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                     >
                       <span className="inline-flex items-center gap-2">
                         {openGroups.core ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                        Core Sub-Categories (0–10 Raw Scale)
+                        Core Mechanicals (0–10 Raw Scale)
                       </span>
                       <span className="font-mono tabular-nums text-[11px] font-normal text-slate-500">
                         {coreRows.length} rows
@@ -838,7 +879,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
                 {/* Must Have Breakdown */}
                 <tr className="bg-slate-50 border-y border-slate-200">
-                  <td colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)} className="p-0">
+                  <td colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)} className="p-0">
                     <button
                       type="button"
                       onClick={() => toggleGroup('mustHave')}
@@ -846,7 +887,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                     >
                       <span className="inline-flex items-center gap-2">
                         {openGroups.mustHave ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                        Must Have Sub-Categories (0–10 Raw Scale)
+                        Must Have Features (0–10 Raw Scale)
                       </span>
                       <span className="font-mono tabular-nums text-[11px] font-normal text-slate-500">
                         {mustHaveRows.length} rows
@@ -858,7 +899,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
 
                 {/* Feel Good Breakdown */}
                 <tr className="bg-slate-50 border-y border-slate-200">
-                  <td colSpan={selectedVariants.length + (selectedVariants.length < 4 ? 2 : 1)} className="p-0">
+                  <td colSpan={selectedVariants.length + (selectedVariants.length < MAX_COMPARE_SLOTS ? 2 : 1)} className="p-0">
                     <button
                       type="button"
                       onClick={() => toggleGroup('feelGood')}
@@ -866,7 +907,7 @@ export const CompareView: React.FC<CompareViewProps> = ({ initialIds }) => {
                     >
                       <span className="inline-flex items-center gap-2">
                         {openGroups.feelGood ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                        Feel Good Sub-Categories (0–10 Raw Scale)
+                        Feel Good Features (0–10 Raw Scale)
                       </span>
                       <span className="font-mono tabular-nums text-[11px] font-normal text-slate-500">
                         {feelGoodRows.length} rows

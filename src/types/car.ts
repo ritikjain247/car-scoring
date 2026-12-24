@@ -44,7 +44,12 @@ export type PriceBracket =
   | '21-22L'
   | '22-23L'
   | '23-24L'
-  | '24-25L';
+  | '24-25L'
+  | '25-26L'
+  | '26-27L'
+  | '27-28L'
+  | '28-29L'
+  | '29-30L';
 
 export type CoreKey =
   | 'reliability'
@@ -169,6 +174,7 @@ export interface MustHaveInputMap {
   rearWiperWasher: boolean;
   rearDefogger: boolean;
   fogLights: 'front_rear' | 'front_only' | 'none';
+  fogLightsType?: 'led' | 'halogen';
   blindSpotMonitor: boolean;
   tpms: boolean;
 }
@@ -231,6 +237,8 @@ export interface CarModel {
     groundClearance: number;
   };
   summary: string;
+  /** Optional CarWale model page URL */
+  sourceUrl?: string;
 }
 
 export interface VerifiedItemScore {
@@ -284,9 +292,19 @@ export interface CarVariant {
   handlingScoreOverride?: number;
   /** Optional safety override (e.g., 6 airbags / ESC / ADAS structural upgrades on higher trims) */
   safetyScoreOverride?: number;
+  /** Optional reviewer callout parsed from segment CSV sheets */
+  reviewerNote?: VariantReviewerNote;
+  /** Optional CarWale variant page URL */
+  sourceUrl?: string;
   rubrics: VariantRubrics;
   mustHave: MustHaveInputMap;
   feelGood: FeelGoodInputMap;
+}
+
+export interface VariantReviewerNote {
+  missing?: string[];
+  highlights?: string[];
+  rawText?: string;
 }
 
 export interface PillarWeights {
@@ -537,6 +555,7 @@ export interface RubricTierConfig {
     frontRear: number;
     frontOnly: number;
     none: number;
+    halogenPenalty: number;
   };
   panoramicSunroof: {
     panoramic: number;
@@ -650,5 +669,8 @@ export interface AdminBackupPayload {
   ingestedModels: CarModel[];
   ingestedVariants: CarVariant[];
   ingestDrafts: IngestDraft[];
+  deletedVariantIds?: string[];
+  carOverrides?: Record<string, Partial<CarModel>>;
+  variantMetaOverrides?: Record<string, Partial<CarVariant>>;
 }
 

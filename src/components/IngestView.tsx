@@ -26,6 +26,7 @@ import {
   FEEL_GOOD_META,
   MUST_HAVE_META,
 } from '../engine/scoring';
+import { formatStandardVariantName } from '../engine/naming';
 import {
   FeelGoodInputMap,
   IngestCitation,
@@ -152,6 +153,12 @@ const VARIANT_FILLER_TOKENS = new Set([
   'diesel',
   'electric',
   'cng',
+  'hybrid',
+  'strong',
+  'turbo',
+  'na',
+  'ev',
+  'e',
   'plus',
   'and',
   'automatic',
@@ -202,7 +209,11 @@ function safeHref(url: string): string | null {
   }
 }
 
-export const IngestView: React.FC = () => {
+interface IngestViewProps {
+  embedded?: boolean;
+}
+
+export const IngestView: React.FC<IngestViewProps> = ({ embedded = false }) => {
   const {
     allCars,
     allCarsById,
@@ -388,11 +399,13 @@ export const IngestView: React.FC = () => {
     raw.rearWiperWasher = mustHave.rearWiperWasher ? 10 : 0;
     raw.rearDefogger = mustHave.rearDefogger ? 10 : 0;
     raw.fogLights =
-      mustHave.fogLights === 'front_rear'
-        ? t.fogLights.frontRear
-        : mustHave.fogLights === 'front_only'
-          ? t.fogLights.frontOnly
-          : t.fogLights.none;
+      mustHave.fogLights === 'none'
+        ? t.fogLights.none
+        : Math.max(
+            0,
+            (mustHave.fogLights === 'front_rear' ? t.fogLights.frontRear : t.fogLights.frontOnly) +
+              (mustHave.fogLightsType === 'halogen' ? t.fogLights.halogenPenalty : 0)
+          );
     raw.blindSpotMonitor = mustHave.blindSpotMonitor ? 10 : 0;
     raw.tpms = mustHave.tpms ? 10 : 0;
 
@@ -546,11 +559,18 @@ export const IngestView: React.FC = () => {
       const cleanPowertrain = POWERTRAINS.includes(d.variant.powertrain) ? d.variant.powertrain : 'NA Petrol';
       const cleanTransmission = TRANSMISSIONS.includes(d.variant.transmission) ? d.variant.transmission : 'MT';
       const cleanPrice = Number(d.variant.onRoadPriceLakhs) || 10;
+      const standardized = formatStandardVariantName({
+        carName: matchingCar?.name ?? d.car.name,
+        rawVariantName: d.variant.variantName,
+        powertrain: cleanPowertrain,
+        transmission: cleanTransmission,
+        batteryKwh: d.variant.batteryKwh ? Number(d.variant.batteryKwh) : undefined,
+      });
 
       const matchedExisting = matchingCar
         ? findMatchingExistingVariant(
             matchingCar.id,
-            d.variant.variantName,
+            standardized.variantName,
             cleanPowertrain,
             cleanTransmission,
             cleanPrice
@@ -632,7 +652,7 @@ export const IngestView: React.FC = () => {
         },
         variant: {
           id: matchedExisting?.variant.id ?? '',
-          variantName: d.variant.variantName,
+          variantName: standardized.variantName,
           onRoadPriceLakhs: cleanPrice,
           powertrain: cleanPowertrain,
           powerBhp: Number(d.variant.powerBhp) || 100,
@@ -845,36 +865,46 @@ export const IngestView: React.FC = () => {
     return Boolean(draft.car.brand.trim() && draft.car.name.trim());
   }, [draft, missingCoreKeys]);
 
-  const handlePublish = () => {
+  const handlePublish = (markVerified = true) => {
     if (!draft || !canPublish) return;
-    const { variantId } = publishIngestedVariant(draft);
+    const { variantId } = publishIngestedVariant(draft, { markVerified });
     setDraft(null);
     setUrlInput('');
     navigate({ view: 'variant', variantId });
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <header className="border-b border-slate-200 pb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Data Ingestion
-          </h1>
+    <div className={embedded ? 'space-y-6' : 'max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6'}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-600 max-w-2xl">
             Paste a <span className="font-mono text-slate-800">carwale.com</span> trim or variant
             link (including <span className="font-mono text-slate-800">#vid=...</span>) to scrape
-            specs, pricing, and pre-scored rubrics directly — no AI credits required. Review every
-            field before publishing into your local catalog.
+            specs, pricing, and pre-scored rubrics directly — no AI credits required.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'reference' })}
-          className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
-        >
-          Scoring Reference
-        </button>
-      </header>
+      ) : (
+        <header className="border-b border-slate-200 pb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Data Ingestion
+            </h1>
+            <p className="text-sm text-slate-600 max-w-2xl">
+              Paste a <span className="font-mono text-slate-800">carwale.com</span> trim or variant
+              link (including <span className="font-mono text-slate-800">#vid=...</span>) to scrape
+              specs, pricing, and pre-scored rubrics directly — no AI credits required. Review every
+              field before publishing into your local catalog.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate({ view: 'reference' })}
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+          >
+            Scoring Reference
+          </button>
+        </header>
+      )}
 
       {/* URL Ingestion Form */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -1035,15 +1065,15 @@ export const IngestView: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-5">
               <div>
-                <div className="text-[10px] text-slate-400">Core</div>
+                <div className="text-[10px] text-slate-400">Core Mechanicals</div>
                 <div className="font-mono tabular-nums text-sm font-bold">{livePreview.corePct.toFixed(1)}%</div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">Must Have</div>
+                <div className="text-[10px] text-slate-400">Must Have Features</div>
                 <div className="font-mono tabular-nums text-sm font-bold">{livePreview.mustPct.toFixed(1)}%</div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">Feel Good</div>
+                <div className="text-[10px] text-slate-400">Feel Good Features</div>
                 <div className="font-mono tabular-nums text-sm font-bold">{livePreview.feelPct.toFixed(1)}%</div>
               </div>
               <div>
@@ -1059,7 +1089,7 @@ export const IngestView: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">VFM Trend</div>
+                <div className="text-[10px] text-slate-400">VFM Score</div>
                 <div className={`font-mono tabular-nums text-sm font-bold ${livePreview.trend >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                   {livePreview.trend > 0 ? '+' : ''}
                   {livePreview.trend.toFixed(1)}
@@ -1067,7 +1097,7 @@ export const IngestView: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => saveIngestDraft(draft)}
@@ -1078,7 +1108,22 @@ export const IngestView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handlePublish}
+                onClick={() => handlePublish(false)}
+                disabled={!canPublish}
+                title={
+                  missingCoreKeys.length > 0
+                    ? `Fill ${missingCoreKeys.length} missing Core score(s) first`
+                    : 'Publish into catalog as Auto (unverified) so you can review and verify it later'
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-200 bg-slate-800 hover:bg-slate-700 border border-amber-500/50 disabled:opacity-40 rounded-lg cursor-pointer"
+              >
+                {matchedExistingVariant && draft.variant.id === matchedExistingVariant.variant.id
+                  ? 'Update as Auto'
+                  : 'Publish as Auto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePublish(true)}
                 disabled={!canPublish}
                 title={
                   missingCoreKeys.length > 0
@@ -1415,14 +1460,39 @@ export const IngestView: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs pt-3 border-t border-slate-100">
               <div className="col-span-2">
-                <label className="block font-medium text-slate-700 mb-1">Variant Name *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium text-slate-700">Variant Name *</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft((p) => {
+                        if (!p) return null;
+                        const activeCarName =
+                          p.attachMode === 'existing' && p.existingCarId
+                            ? allCarsById[p.existingCarId]?.name ?? p.car.name
+                            : p.car.name;
+                        const fmt = formatStandardVariantName({
+                          carName: activeCarName,
+                          rawVariantName: p.variant.variantName,
+                          powertrain: p.variant.powertrain,
+                          transmission: p.variant.transmission,
+                          batteryKwh: p.variant.batteryKwh,
+                        });
+                        return { ...p, variant: { ...p.variant, variantName: fmt.variantName } };
+                      });
+                    }}
+                    className="text-[11px] font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2 cursor-pointer"
+                  >
+                    Standardise
+                  </button>
+                </div>
                 <input
                   type="text"
                   value={draft.variant.variantName}
                   onChange={(e) =>
                     setDraft((p) => (p ? { ...p, variant: { ...p.variant, variantName: e.target.value } } : null))
                   }
-                  placeholder="e.g., SX(O) 1.5 Turbo DCT"
+                  placeholder="e.g., NA CVT VX"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                 />
               </div>
@@ -1530,7 +1600,7 @@ export const IngestView: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {[
-                { title: 'Core Parameters', meta: CORE_META, wMap: weights.coreWeights },
+                { title: 'Core Mechanicals', meta: CORE_META, wMap: weights.coreWeights },
                 { title: 'Must Have Features', meta: MUST_HAVE_META, wMap: weights.mustHaveWeights },
                 { title: 'Feel Good Features', meta: FEEL_GOOD_META, wMap: weights.feelGoodWeights },
               ].map((section) => (
@@ -1592,7 +1662,7 @@ export const IngestView: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setDraft(null)}
@@ -1609,7 +1679,22 @@ export const IngestView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handlePublish}
+                onClick={() => handlePublish(false)}
+                disabled={!canPublish}
+                title={
+                  missingCoreKeys.length > 0
+                    ? `Fill ${missingCoreKeys.length} missing Core score(s) first`
+                    : 'Publish into catalog as Auto (unverified) so you can review and verify it later'
+                }
+                className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 disabled:opacity-40 rounded-lg cursor-pointer"
+              >
+                {matchedExistingVariant && draft.variant.id === matchedExistingVariant.variant.id
+                  ? 'Update as Auto'
+                  : 'Publish as Auto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePublish(true)}
                 disabled={!canPublish}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-40 rounded-lg cursor-pointer"
               >
@@ -1690,7 +1775,11 @@ export const IngestView: React.FC = () => {
                         className="text-xs font-semibold text-slate-900 hover:underline flex items-center gap-1.5 cursor-pointer"
                       >
                         <span className="truncate">{sv ? `${sv.car.brand} ${sv.variant.fullName}` : v.fullName}</span>
-                        <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        {(sv ? sv.isVerified : v.isVerified) ? (
+                          <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        ) : (
+                          <span className="text-[11px] font-normal text-slate-400 shrink-0">Auto</span>
+                        )}
                       </button>
                       <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
                         ₹{v.onRoadPriceLakhs.toFixed(2)}L · Score {sv ? sv.totalScore.toFixed(1) : '—'}

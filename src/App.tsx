@@ -4,13 +4,11 @@ import { CarDetailView } from './components/CarDetailView';
 import { CompareTray } from './components/CompareTray';
 import { CompareView } from './components/CompareView';
 import { DashboardView } from './components/DashboardView';
-import { IngestView } from './components/IngestView';
 import { ScoringReferenceView } from './components/ScoringReferenceView';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { VariantDetailView } from './components/VariantDetailView';
 import { VehiclesDirectoryView } from './components/VehiclesDirectoryView';
-import { VerifyView } from './components/VerifyView';
 import { ScoringProvider, useScoring } from './context/ScoringContext';
 
 const AppRouter: React.FC = () => {
@@ -26,9 +24,11 @@ const AppRouter: React.FC = () => {
         {route.view === 'variant' && <VariantDetailView variantId={route.variantId} />}
         {route.view === 'reference' && <ScoringReferenceView />}
         {route.view === 'compare' && <CompareView initialIds={route.ids} />}
-        {route.view === 'ingest' && <IngestView />}
-        {route.view === 'verify' && <VerifyView initialVariantId={route.variantId} />}
-        {route.view === 'admin' && <AdminView />}
+        {route.view === 'ingest' && <AdminView initialSection="ingest" />}
+        {route.view === 'verify' && (
+          <AdminView initialSection="verify" initialVariantId={route.variantId} />
+        )}
+        {route.view === 'admin' && <AdminView initialSection="weights" />}
       </div>
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">

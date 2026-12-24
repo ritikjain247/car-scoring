@@ -1,7 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  BookOpen,
   CheckCircle2,
   Download,
   RotateCcw,
@@ -19,8 +18,15 @@ import {
   scoreAllVariantsWithRegression,
 } from '../engine/scoring';
 import { RubricTierConfig, WeightConfig } from '../types/car';
+import { IngestView } from './IngestView';
+import { VerifyView } from './VerifyView';
 
-type AdminTab = 'weights' | 'tiers';
+export type AdminSection = 'weights' | 'tiers' | 'ingest' | 'verify';
+
+interface AdminViewProps {
+  initialSection?: AdminSection;
+  initialVariantId?: string;
+}
 
 interface TierField {
   key: string;
@@ -40,7 +46,7 @@ interface TierGroupDef {
 const TIER_GROUPS: TierGroupDef[] = [
   {
     id: 'transmission',
-    title: 'Transmission Rubric (Core)',
+    title: 'Transmission Rubric (Core Mechanicals)',
     subtitle: 'Raw 0–10 points by gearbox type',
     fields: [
       { key: 'evHybrid', label: 'EV / Hybrid (e-CVT)' },
@@ -118,7 +124,7 @@ const TIER_GROUPS: TierGroupDef[] = [
     fields: [
       { key: 'surround', label: '360° surround camera' },
       { key: 'reverseGuidance', label: 'Reverse + dynamic guidance' },
-      { key: 'reverseOnly', label: 'Reverse only (default 5/3)' },
+      { key: 'reverseOnly', label: 'Reverse only' },
       { key: 'none', label: 'Sensors only / none' },
     ],
   },
@@ -157,9 +163,10 @@ const TIER_GROUPS: TierGroupDef[] = [
     title: 'Fog Lights',
     subtitle: 'Must Have · Safety Useful tier points',
     fields: [
-      { key: 'frontRear', label: 'Front & rear fog lamps' },
-      { key: 'frontOnly', label: 'Front fog lamps only' },
+      { key: 'frontRear', label: 'Front & rear fog lamps (LED)' },
+      { key: 'frontOnly', label: 'Front fog lamps only (LED)' },
       { key: 'none', label: 'None' },
+      { key: 'halogenPenalty', label: 'Halogen fog lights penalty', min: -5, max: 0, step: 0.25 },
     ],
   },
   {
@@ -254,7 +261,10 @@ const TIER_GROUPS: TierGroupDef[] = [
   },
 ];
 
-export const AdminView: React.FC = () => {
+export const AdminView: React.FC<AdminViewProps> = ({
+  initialSection = 'weights',
+  initialVariantId,
+}) => {
   const {
     weights,
     rubricTiers,
@@ -262,6 +272,7 @@ export const AdminView: React.FC = () => {
     allCarsById,
     variantOverrides,
     scoredVariants,
+    ingestDrafts,
     applyAdminConfig,
     resetRubricDefaults,
     exportBackupJson,
@@ -269,7 +280,18 @@ export const AdminView: React.FC = () => {
     navigate,
   } = useScoring();
 
-  const [tab, setTab] = useState<AdminTab>('weights');
+  const [tab, setTab] = useState<AdminSection>(initialSection);
+
+  useEffect(() => {
+    setTab(initialSection);
+  }, [initialSection]);
+
+  const autoRemainingCount = useMemo(
+    () => scoredVariants.filter((sv) => !sv.isVerified).length,
+    [scoredVariants]
+  );
+
+  const isScoringTab = tab === 'weights' || tab === 'tiers';
   const [draftWeights, setDraftWeights] = useState<WeightConfig>(
     () => JSON.parse(JSON.stringify(weights)) as WeightConfig
   );
@@ -411,82 +433,62 @@ export const AdminView: React.FC = () => {
       <header className="border-b border-slate-200 pb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1.5">
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Admin Panel — Weights &amp; Rubric Tiers
+            Admin
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
-            Tune sub-category weights and discrete feature tier points across the entire scoring
-            matrix. Core mathematical formulas remain locked for consistency.
+            Manage sub-category weights, discrete feature tier points, link ingestion, and
+            variant verification in one workspace.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'reference' })}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
-        >
-          <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-          Open Scoring Reference
-        </button>
-      </header>
-
-      {/* Sticky Preview & Save Action Bar */}
-      <section className="sticky top-14 z-20 bg-slate-900 text-white rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-          <span className="font-semibold">
-            {hasUnsavedChanges ? (
-              <span className="text-amber-300">Unsaved changes</span>
-            ) : (
-              <span className="text-emerald-400">All changes applied</span>
-            )}
-          </span>
-          <span className="text-slate-300 font-mono tabular-nums">
-            {modifiedWeightsCount} weights · {modifiedTiersCount} tier points differ from defaults
-          </span>
-          {shiftPreview && (
-            <span className="text-sky-300 font-mono tabular-nums">
-              Preview: {shiftPreview.scoreChanged} scores change (max ±{shiftPreview.maxDelta.toFixed(1)}) ·{' '}
-              {shiftPreview.rankShifts} top-10 shifts
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleResetDefaults}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset Defaults
-          </button>
-          {hasUnsavedChanges && (
+        {isScoringTab && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleRestoreFile}
+              className="hidden"
+            />
             <button
               type="button"
-              onClick={handleDiscard}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg cursor-pointer"
+              onClick={handleDownloadBackup}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
             >
-              Discard
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Download Backup JSON
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleApply}
-            disabled={!hasUnsavedChanges}
-            className="px-4 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg cursor-pointer"
-          >
-            Apply Changes
-          </button>
-        </div>
-      </section>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              Restore Backup JSON
+            </button>
+          </div>
+        )}
+      </header>
 
-      {/* Tabs + Backup Bar */}
+      {/* Unified Admin Section Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-lg text-xs">
+        <div
+          className="inline-flex flex-wrap items-center p-0.5 bg-slate-100 border border-slate-200 rounded-lg text-xs"
+          role="tablist"
+          aria-label="Admin sections"
+        >
           <button
             type="button"
-            onClick={() => setTab('weights')}
+            role="tab"
+            aria-selected={tab === 'weights'}
+            onClick={() => {
+              setTab('weights');
+              if (initialSection !== 'weights' && initialSection !== 'tiers') {
+                navigate({ view: 'admin' });
+              }
+            }}
             className={`px-4 py-2 rounded-md font-medium cursor-pointer whitespace-nowrap ${
-              tab === 'weights' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600'
+              tab === 'weights' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Sub-Category Weights{' '}
@@ -496,9 +498,16 @@ export const AdminView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setTab('tiers')}
+            role="tab"
+            aria-selected={tab === 'tiers'}
+            onClick={() => {
+              setTab('tiers');
+              if (initialSection !== 'weights' && initialSection !== 'tiers') {
+                navigate({ view: 'admin' });
+              }
+            }}
             className={`px-4 py-2 rounded-md font-medium cursor-pointer whitespace-nowrap ${
-              tab === 'tiers' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600'
+              tab === 'tiers' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Rubric Tier Points{' '}
@@ -506,42 +515,100 @@ export const AdminView: React.FC = () => {
               <span className="font-mono text-amber-700 ml-1">({modifiedTiersCount})</span>
             )}
           </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleRestoreFile}
-            className="hidden"
-          />
           <button
             type="button"
-            onClick={handleDownloadBackup}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
+            role="tab"
+            aria-selected={tab === 'ingest'}
+            onClick={() => {
+              setTab('ingest');
+              navigate({ view: 'ingest' });
+            }}
+            className={`px-4 py-2 rounded-md font-medium cursor-pointer whitespace-nowrap ${
+              tab === 'ingest' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Download Backup JSON
+            Ingest{' '}
+            {ingestDrafts.length > 0 && (
+              <span className="font-mono text-slate-400 ml-1">({ingestDrafts.length})</span>
+            )}
           </button>
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-400 rounded-lg cursor-pointer"
+            role="tab"
+            aria-selected={tab === 'verify'}
+            onClick={() => {
+              setTab('verify');
+              navigate({ view: 'verify' });
+            }}
+            className={`px-4 py-2 rounded-md font-medium cursor-pointer whitespace-nowrap ${
+              tab === 'verify' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            Restore Backup JSON
+            Verify{' '}
+            <span className="font-mono text-slate-400 ml-1">({autoRemainingCount})</span>
           </button>
         </div>
       </div>
 
-      {restoreError && (
+      {/* Sticky Preview & Save Action Bar (only for Weights & Rubric Tiers) */}
+      {isScoringTab && (
+        <section className="sticky top-14 z-20 bg-slate-900 text-white rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+            <span className="font-semibold">
+              {hasUnsavedChanges ? (
+                <span className="text-amber-300">Unsaved changes</span>
+              ) : (
+                <span className="text-emerald-400">All changes applied</span>
+              )}
+            </span>
+            <span className="text-slate-300 font-mono tabular-nums">
+              {modifiedWeightsCount} weights · {modifiedTiersCount} tier points differ from defaults
+            </span>
+            {shiftPreview && (
+              <span className="text-sky-300 font-mono tabular-nums">
+                Preview: {shiftPreview.scoreChanged} scores change (max ±{shiftPreview.maxDelta.toFixed(1)}) ·{' '}
+                {shiftPreview.rankShifts} top-10 shifts
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Defaults
+            </button>
+            {hasUnsavedChanges && (
+              <button
+                type="button"
+                onClick={handleDiscard}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg cursor-pointer"
+              >
+                Discard
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleApply}
+              disabled={!hasUnsavedChanges}
+              className="px-4 py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg cursor-pointer"
+            >
+              Apply Changes
+            </button>
+          </div>
+        </section>
+      )}
+
+      {isScoringTab && restoreError && (
         <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{restoreError}</span>
         </div>
       )}
-      {restoreOk && (
+      {isScoringTab && restoreOk && (
         <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>Backup JSON validated and restored to browser storage.</span>
@@ -553,7 +620,7 @@ export const AdminView: React.FC = () => {
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {[
             {
-              title: 'Core Parameters',
+              title: 'Core Mechanicals',
               sum: coreSum,
               catPts: wCorePts,
               defaultSum: 650,
@@ -699,6 +766,12 @@ export const AdminView: React.FC = () => {
           })}
         </section>
       )}
+
+      {/* Tab 3: Data Ingestion */}
+      {tab === 'ingest' && <IngestView embedded />}
+
+      {/* Tab 4: Verification Queue */}
+      {tab === 'verify' && <VerifyView embedded initialVariantId={initialVariantId} />}
     </div>
   );
 };

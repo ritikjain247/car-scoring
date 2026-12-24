@@ -78,7 +78,10 @@ interface ScoringContextValue {
   ingestedVariants: CarVariant[];
   ingestDrafts: IngestDraft[];
   variantOverrides: Record<string, VariantOverride>;
-  // Verification actions
+  // Global view filter
+  verifiedOnly: boolean;
+  setVerifiedOnly: (val: boolean) => void;
+  // Verification & editing actions
   saveVariantOverride: (
     variantId: string,
     rawOverrides: Partial<Record<SubCategoryKey, number>>,
@@ -92,10 +95,21 @@ interface ScoringContextValue {
   ) => void;
   revertVariantToAuto: (variantId: string) => void;
   clearVariantOverride: (variantId: string) => void;
+  deleteVariant: (variantId: string) => void;
+  updateCarMetadata: (carId: string, patch: Partial<CarModel>) => void;
+  updateVariantMetadata: (variantId: string, patch: Partial<CarVariant>) => void;
+  reassignVariantToNewCar: (
+    variantId: string,
+    newCarData: Omit<CarModel, 'id' | 'coreBase' | 'hasVerifiedVariants'>,
+    copyCoreBaseFromCarId?: string
+  ) => string;
   // Ingestion actions
   saveIngestDraft: (draft: IngestDraft) => void;
   deleteIngestDraft: (draftId: string) => void;
-  publishIngestedVariant: (draft: IngestDraft) => { carId: string; variantId: string };
+  publishIngestedVariant: (
+    draft: IngestDraft,
+    options?: { markVerified?: boolean }
+  ) => { carId: string; variantId: string };
   deleteIngestedVariant: (variantId: string) => void;
   // Compare actions
   compareIds: string[];
@@ -119,11 +133,17 @@ interface ScoringContextValue {
 const WEIGHTS_STORAGE_KEY = 'autometric_weights_v4';
 const PRESETS_STORAGE_KEY = 'autometric_custom_presets_v4';
 const ACTIVE_PRESET_STORAGE_KEY = 'autometric_active_preset_v4';
-const RUBRIC_TIERS_STORAGE_KEY = 'autometric_rubric_tiers_v1';
+const RUBRIC_TIERS_STORAGE_KEY = 'autometric_rubric_tiers_v2';
 const INGESTED_MODELS_STORAGE_KEY = 'autometric_ingested_models_v1';
 const INGESTED_VARIANTS_STORAGE_KEY = 'autometric_ingested_variants_v1';
 const INGEST_DRAFTS_STORAGE_KEY = 'autometric_ingest_drafts_v1';
 const VARIANT_OVERRIDES_STORAGE_KEY = 'autometric_variant_overrides_v1';
+const DELETED_VARIANTS_STORAGE_KEY = 'autometric_deleted_variants_v1';
+const CAR_OVERRIDES_STORAGE_KEY = 'autometric_car_overrides_v1';
+const VARIANT_META_OVERRIDES_STORAGE_KEY = 'autometric_variant_meta_overrides_v1';
+const VERIFIED_ONLY_STORAGE_KEY = 'autometric_verified_only_v1';
+
+export const MAX_COMPARE_SLOTS = 5;
 
 const ScoringContext = createContext<ScoringContextValue | null>(null);
 
@@ -148,7 +168,7 @@ function parseHashRoute(): AppRoute {
           .split(',')
           .map((s) => decodeURIComponent(s.trim()))
           .filter(Boolean)
-          .slice(0, 4)
+          .slice(0, MAX_COMPARE_SLOTS)
       : undefined;
     return { view: 'compare', ids };
   }
@@ -273,6 +293,29 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, VariantOverride>)
       : {};
+  });
+  const [deletedVariantIds, setDeletedVariantIds] = useState<string[]>(() => {
+    const parsed = safeJsonParse<unknown>(DELETED_VARIANTS_STORAGE_KEY, []);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  });
+  const [carOverrides, setCarOverrides] = useState<Record<string, Partial<CarModel>>>(() => {
+    const parsed = safeJsonParse<unknown>(CAR_OVERRIDES_STORAGE_KEY, {});
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, Partial<CarModel>>)
+      : {};
+  });
+  const [variantMetaOverrides, setVariantMetaOverrides] = useState<Record<string, Partial<CarVariant>>>(() => {
+    const parsed = safeJsonParse<unknown>(VARIANT_META_OVERRIDES_STORAGE_KEY, {});
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, Partial<CarVariant>>)
+      : {};
+  });
+  const [verifiedOnly, setVerifiedOnly] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(VERIFIED_ONLY_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
   });
 
   const [compareIds, setCompareIdsState] = useState<string[]>(() => {
@@ -401,6 +444,38 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // ignore
     }
   }, [variantOverrides]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DELETED_VARIANTS_STORAGE_KEY, JSON.stringify(deletedVariantIds));
+    } catch {
+      // ignore
+    }
+  }, [deletedVariantIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CAR_OVERRIDES_STORAGE_KEY, JSON.stringify(carOverrides));
+    } catch {
+      // ignore
+    }
+  }, [carOverrides]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VARIANT_META_OVERRIDES_STORAGE_KEY, JSON.stringify(variantMetaOverrides));
+    } catch {
+      // ignore
+    }
+  }, [variantMetaOverrides]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VERIFIED_ONLY_STORAGE_KEY, verifiedOnly ? 'true' : 'false');
+    } catch {
+      // ignore
+    }
+  }, [verifiedOnly]);
 
   const allPresets = useMemo(() => [...BUILT_IN_PRESETS, ...customPresets], [customPresets]);
 
@@ -539,9 +614,22 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ingestedModels,
       ingestedVariants,
       ingestDrafts,
+      deletedVariantIds,
+      carOverrides,
+      variantMetaOverrides,
     };
     return JSON.stringify(payload, null, 2);
-  }, [weights, rubricTiers, variantOverrides, ingestedModels, ingestedVariants, ingestDrafts]);
+  }, [
+    weights,
+    rubricTiers,
+    variantOverrides,
+    ingestedModels,
+    ingestedVariants,
+    ingestDrafts,
+    deletedVariantIds,
+    carOverrides,
+    variantMetaOverrides,
+  ]);
 
   const importBackupJson = useCallback(
     (rawJson: string): { ok: true } | { ok: false; error: string } => {
@@ -557,6 +645,9 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIngestedModels(result.payload.ingestedModels);
         setIngestedVariants(result.payload.ingestedVariants);
         setIngestDrafts(result.payload.ingestDrafts);
+        setDeletedVariantIds(result.payload.deletedVariantIds ?? []);
+        setCarOverrides(result.payload.carOverrides ?? {});
+        setVariantMetaOverrides(result.payload.variantMetaOverrides ?? {});
         setActivePresetId(null);
         showToast('Backup configuration restored', 'success');
         return { ok: true };
@@ -567,13 +658,23 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [showToast]
   );
 
-  // Merge base catalog + locally ingested models/variants
+  // Merge base catalog + locally ingested models/variants + metadata overrides + deletions
   const allCars = useMemo(() => {
     const map = new Map<string, CarModel>();
     CAR_MODELS.forEach((c) => map.set(c.id, c));
     ingestedModels.forEach((c) => map.set(c.id, c));
-    return Array.from(map.values());
-  }, [ingestedModels]);
+    return Array.from(map.values()).map((c) => {
+      const ov = carOverrides[c.id];
+      if (!ov) return c;
+      return {
+        ...c,
+        ...ov,
+        id: c.id,
+        coreBase: ov.coreBase ? { ...c.coreBase, ...ov.coreBase } : c.coreBase,
+        dimensionsMm: ov.dimensionsMm ? { ...ov.dimensionsMm } : c.dimensionsMm,
+      };
+    });
+  }, [ingestedModels, carOverrides]);
 
   const allCarsById = useMemo(
     () => Object.fromEntries(allCars.map((c) => [c.id, c])),
@@ -581,11 +682,21 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const allVariants = useMemo(() => {
+    const deletedSet = new Set(deletedVariantIds);
     const map = new Map<string, CarVariant>();
     CAR_VARIANTS.forEach((v) => map.set(v.id, v));
     ingestedVariants.forEach((v) => map.set(v.id, v));
-    return Array.from(map.values());
-  }, [ingestedVariants]);
+    return Array.from(map.values())
+      .filter((v) => !deletedSet.has(v.id))
+      .map((v) => {
+        const ov = variantMetaOverrides[v.id];
+        if (!ov) return v;
+        const merged = { ...v, ...ov, id: v.id };
+        const price = merged.onRoadPriceLakhs;
+        merged.priceBracket = priceToBracket(price);
+        return merged;
+      });
+  }, [ingestedVariants, deletedVariantIds, variantMetaOverrides]);
 
   // Verification actions
   const saveVariantOverride = useCallback(
@@ -663,6 +774,113 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [showToast]
   );
 
+  const deleteVariant = useCallback(
+    (variantId: string) => {
+      const isIngested = ingestedVariants.some((v) => v.id === variantId);
+      if (isIngested) {
+        setIngestedVariants((prev) => prev.filter((v) => v.id !== variantId));
+      } else {
+        setDeletedVariantIds((prev) => (prev.includes(variantId) ? prev : [...prev, variantId]));
+      }
+      setVariantOverrides((prev) => {
+        if (!prev[variantId]) return prev;
+        const next = { ...prev };
+        delete next[variantId];
+        return next;
+      });
+      setVariantMetaOverrides((prev) => {
+        if (!prev[variantId]) return prev;
+        const next = { ...prev };
+        delete next[variantId];
+        return next;
+      });
+      setCompareIdsState((prev) => prev.filter((id) => id !== variantId));
+      showToast('Variant deleted from catalog', 'neutral');
+    },
+    [ingestedVariants, showToast]
+  );
+
+  const updateCarMetadata = useCallback((carId: string, patch: Partial<CarModel>) => {
+    setCarOverrides((prev) => {
+      const existing = prev[carId] ?? {};
+      return {
+        ...prev,
+        [carId]: {
+          ...existing,
+          ...patch,
+          id: carId,
+          coreBase: patch.coreBase
+            ? { ...(existing.coreBase ?? {}), ...patch.coreBase }
+            : existing.coreBase,
+        },
+      };
+    });
+  }, []);
+
+  const updateVariantMetadata = useCallback((variantId: string, patch: Partial<CarVariant>) => {
+    setVariantMetaOverrides((prev) => {
+      const existing = prev[variantId] ?? {};
+      return {
+        ...prev,
+        [variantId]: {
+          ...existing,
+          ...patch,
+          id: variantId,
+        },
+      };
+    });
+  }, []);
+
+  const reassignVariantToNewCar = useCallback(
+    (
+      variantId: string,
+      newCarData: Omit<CarModel, 'id' | 'coreBase' | 'hasVerifiedVariants'>,
+      copyCoreBaseFromCarId?: string
+    ): string => {
+      const baseSlug = slugifyId(`${newCarData.brand}-${newCarData.name}`) || `car-${Date.now()}`;
+      let carId = baseSlug;
+      if (allCarsById[carId]) {
+        carId = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+      }
+      const sourceCar = copyCoreBaseFromCarId ? allCarsById[copyCoreBaseFromCarId] : undefined;
+      const newCar: CarModel = {
+        ...newCarData,
+        id: carId,
+        hasVerifiedVariants: false,
+        coreBase: sourceCar
+          ? { ...sourceCar.coreBase }
+          : {
+              reliability: 7.5,
+              legroom: 7,
+              rearSeatWidth: 7,
+              headroom: 7,
+              bootspace: 7,
+              interiorQuality: 7,
+              rideComfort: 7,
+              handlingStability: 7,
+              nvhLevels: 7,
+              safety: 7,
+              groundClearance: 7,
+            },
+      };
+      setIngestedModels((prev) => [newCar, ...prev]);
+      const targetVariant = allVariants.find((v) => v.id === variantId);
+      const nextTrimName = targetVariant?.variantName ?? '';
+      setVariantMetaOverrides((prev) => ({
+        ...prev,
+        [variantId]: {
+          ...(prev[variantId] ?? {}),
+          carId,
+          fullName: `${newCar.name} ${nextTrimName}`.trim(),
+          coreProfileName: undefined,
+        },
+      }));
+      showToast(`Moved variant to new model ${newCar.brand} ${newCar.name}`, 'success');
+      return carId;
+    },
+    [allCarsById, allVariants, showToast]
+  );
+
   // Ingestion actions
   const saveIngestDraft = useCallback(
     (draft: IngestDraft) => {
@@ -694,7 +912,11 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const publishIngestedVariant = useCallback(
-    (draft: IngestDraft): { carId: string; variantId: string } => {
+    (
+      draft: IngestDraft,
+      options?: { markVerified?: boolean }
+    ): { carId: string; variantId: string } => {
+      const markVerified = options?.markVerified !== false;
       const useExisting = draft.attachMode === 'existing' && draft.existingCarId && allCarsById[draft.existingCarId];
       const carId = useExisting
         ? (draft.existingCarId as string)
@@ -713,7 +935,7 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
           seatingCapacity: draft.car.seatingCapacity === 7 ? 7 : 5,
           ncapRating: draft.car.ncapRating || 'Not Tested',
           dimensionsMm: draft.car.dimensionsMm,
-          hasVerifiedVariants: true,
+          hasVerifiedVariants: markVerified,
           coreBase: {
             reliability: draft.rawScores.reliability ?? 7.5,
             legroom: draft.rawScores.legroom ?? 7,
@@ -741,6 +963,43 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ? draft.variant.id.trim()
           : `${carId}-${slugifyId(draft.variant.variantName) || Date.now()}`;
 
+      const nextPowerBhp = Number(draft.variant.powerBhp) || 100;
+      const existingSameId = allVariants.find((v) => v.id === variantId);
+      const matchingSibling = allVariants.find((v) => {
+        if (v.carId !== carId || !v.coreProfileName) return false;
+        if (v.powertrain !== draft.variant.powertrain || v.transmission !== draft.variant.transmission) {
+          return false;
+        }
+        if (draft.variant.powertrain === 'EV') {
+          const a = Math.round(v.batteryKwh ?? 0);
+          const b = Math.round(draft.variant.batteryKwh ?? 0);
+          return a === b;
+        }
+        return Math.abs(v.powerBhp - nextPowerBhp) <= 5;
+      });
+      const ptLabel =
+        draft.variant.powertrain === 'EV'
+          ? 'EV'
+          : draft.variant.powertrain === 'Strong Hybrid'
+            ? 'Hybrid'
+            : draft.variant.powertrain === 'Turbo Petrol'
+              ? 'Turbo'
+              : draft.variant.powertrain === 'NA Petrol'
+                ? 'NA'
+                : draft.variant.powertrain;
+      const fallbackSuffix =
+        draft.variant.powertrain === 'EV'
+          ? draft.variant.batteryKwh
+            ? `${Math.round(draft.variant.batteryKwh)}`
+            : ''
+          : draft.variant.powertrain === 'Strong Hybrid' && draft.variant.transmission === 'e-CVT'
+            ? ''
+            : draft.variant.transmission;
+      const resolvedCoreProfileName =
+        existingSameId?.coreProfileName ||
+        matchingSibling?.coreProfileName ||
+        [targetCar.name.trim(), ptLabel, fallbackSuffix].filter(Boolean).join(' ');
+
       const newVariant: CarVariant = {
         id: variantId,
         carId,
@@ -749,13 +1008,15 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
         onRoadPriceLakhs: Math.max(0.1, Number(draft.variant.onRoadPriceLakhs) || 10),
         priceBracket: priceToBracket(Number(draft.variant.onRoadPriceLakhs) || 10),
         powertrain: draft.variant.powertrain,
-        powerBhp: Number(draft.variant.powerBhp) || 100,
+        powerBhp: nextPowerBhp,
         torqueNm: Number(draft.variant.torqueNm) || 150,
         batteryKwh: draft.variant.batteryKwh,
         transmission: draft.variant.transmission,
         csvCategories: [],
-        isVerified: true,
-        dataSource: 'verified',
+        isVerified: markVerified,
+        dataSource: markVerified ? 'verified' : 'auto',
+        sourceUrl: draft.sourceUrl?.trim() || undefined,
+        coreProfileName: resolvedCoreProfileName,
         enginePerformanceScore: draft.rawScores.enginePerformance ?? 7,
         transmissionScore: draft.rawScores.transmission ?? 7,
         cylinders: draft.variant.cylinders,
@@ -770,7 +1031,7 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return exists ? prev.map((v) => (v.id === variantId ? newVariant : v)) : [newVariant, ...prev];
       });
 
-      // Persist all reviewed raw scores as the variant's verified override so exact reviewed values apply
+      // Persist all reviewed raw scores as the variant's override so exact values apply
       const rawOverrides: Partial<Record<SubCategoryKey, number>> = {};
       [...CORE_META, ...MUST_HAVE_META, ...FEEL_GOOD_META].forEach((m) => {
         const v = draft.rawScores[m.key];
@@ -782,7 +1043,7 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setVariantOverrides((prev) => ({
         ...prev,
         [variantId]: {
-          status: 'verified',
+          status: markVerified ? 'verified' : 'auto',
           rawOverrides,
           notes: draft.sourceUrl ? `Source: ${draft.sourceUrl}` : 'Manually added',
           updatedAt: new Date().toISOString(),
@@ -790,10 +1051,15 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
 
       setIngestDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-      showToast(`Published ${targetCar.brand} ${targetCar.name} ${newVariant.variantName}`, 'success');
+      showToast(
+        markVerified
+          ? `Published & verified ${targetCar.brand} ${targetCar.name} ${newVariant.variantName}`
+          : `Published ${targetCar.brand} ${targetCar.name} ${newVariant.variantName} as Auto (unverified)`,
+        'success'
+      );
       return { carId, variantId };
     },
-    [allCarsById, showToast]
+    [allCarsById, allVariants, showToast]
   );
 
   const deleteIngestedVariant = useCallback(
@@ -812,7 +1078,7 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Compare queue actions
   const setCompareIds = useCallback((ids: string[]) => {
-    const clean = Array.from(new Set(ids.filter(Boolean))).slice(0, 4);
+    const clean = Array.from(new Set(ids.filter(Boolean))).slice(0, MAX_COMPARE_SLOTS);
     setCompareIdsState(clean);
     if (window.location.hash.startsWith('#/compare')) {
       const nextHash =
@@ -835,8 +1101,8 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
           return next;
         }
-        if (prev.length >= 4) {
-          showToast('Maximum 4 variants can be compared at once', 'warning');
+        if (prev.length >= MAX_COMPARE_SLOTS) {
+          showToast(`Maximum ${MAX_COMPARE_SLOTS} variants can be compared at once`, 'warning');
           return prev;
         }
         const next = [...prev, variantId];
@@ -915,10 +1181,16 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     ingestedVariants,
     ingestDrafts,
     variantOverrides,
+    verifiedOnly,
+    setVerifiedOnly,
     saveVariantOverride,
     verifyVariant,
     revertVariantToAuto,
     clearVariantOverride,
+    deleteVariant,
+    updateCarMetadata,
+    updateVariantMetadata,
+    reassignVariantToNewCar,
     saveIngestDraft,
     deleteIngestDraft,
     publishIngestedVariant,
