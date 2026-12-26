@@ -357,70 +357,70 @@ export interface SubCategoryMeta<K extends string> {
 
 export const CORE_META: SubCategoryMeta<CoreKey>[] = [
   { key: 'reliability', label: 'Reliability & Peace of Mind', subGroup: 'Core Scores', defaultWeight: 85, minWeight: 0, maxWeight: 100, notes: 'Formula: Brand base + Engine modifier + Gearbox modifier' },
-  { key: 'enginePerformance', label: 'Engine Performance & Smoothness', subGroup: 'Core Scores', defaultWeight: 85, minWeight: 0, maxWeight: 100, notes: 'Formula: (bhp × 0.028) + (Nm × 0.018) + Transmission Mod + CNG Mod' },
-  { key: 'legroom', label: 'Legroom', subGroup: 'Space & Dimensions', defaultWeight: 30, minWeight: 0, maxWeight: 80, notes: 'Cabin legroom rating (0–10)' },
-  { key: 'rearSeatWidth', label: 'Rear seat width', subGroup: 'Space & Dimensions', defaultWeight: 25, minWeight: 0, maxWeight: 80, notes: 'Rear bench shoulder width & 3-abreast comfort (0–10)' },
-  { key: 'headroom', label: 'Headroom', subGroup: 'Space & Dimensions', defaultWeight: 15, minWeight: 0, maxWeight: 60, notes: 'Cabin headroom rating (0–10)' },
-  { key: 'bootspace', label: 'Bootspace', subGroup: 'Space & Dimensions', defaultWeight: 15, minWeight: 0, maxWeight: 60, notes: 'Usable luggage capacity rating (0–10)' },
+  { key: 'enginePerformance', label: 'Engine Performance', subGroup: 'Core Scores', defaultWeight: 85, minWeight: 0, maxWeight: 100, notes: 'Formula: (bhp × 0.028) + (Nm × 0.018) + Transmission Mod + CNG Mod + Brand Mod' },
+  { key: 'legroom', label: 'Legroom', subGroup: 'Space & Dimensions', defaultWeight: 30, minWeight: 0, maxWeight: 100, notes: 'Cabin legroom rating (0–10)' },
+  { key: 'rearSeatWidth', label: 'Rear seat width', subGroup: 'Space & Dimensions', defaultWeight: 25, minWeight: 0, maxWeight: 100, notes: 'Rear bench shoulder width & 3-abreast comfort (0–10)' },
+  { key: 'headroom', label: 'Headroom', subGroup: 'Space & Dimensions', defaultWeight: 15, minWeight: 0, maxWeight: 100, notes: 'Cabin headroom rating (0–10)' },
+  { key: 'bootspace', label: 'Bootspace', subGroup: 'Space & Dimensions', defaultWeight: 15, minWeight: 0, maxWeight: 100, notes: 'Usable luggage capacity rating (0–10)' },
   { key: 'interiorQuality', label: 'Interior Quality, Fit & Finish, Ergonomics & Practicality', subGroup: 'Core Scores', defaultWeight: 75, minWeight: 0, maxWeight: 100, notes: 'Cabin plastics, switch feel, ergonomics & storage (0–10)' },
   { key: 'rideComfort', label: 'Ride Quality & Suspension (Comfort)', subGroup: 'Core Scores', defaultWeight: 75, minWeight: 0, maxWeight: 100, notes: 'Suspension absorption over broken Indian roads' },
   { key: 'handlingStability', label: 'Handling & High-Speed Stability', subGroup: 'Core Scores', defaultWeight: 60, minWeight: 0, maxWeight: 100, notes: 'Steering feedback, body control & highway poise' },
-  { key: 'fuelEfficiency', label: 'Fuel Efficiency (Real World)', subGroup: 'Core Scores', defaultWeight: 55, minWeight: 0, maxWeight: 100, notes: 'Formula-driven real-world efficiency (3.0–10.0)' },
+  { key: 'fuelEfficiency', label: 'Fuel Efficiency (Real World)', subGroup: 'Core Scores', defaultWeight: 55, minWeight: 0, maxWeight: 100, notes: 'Formula-driven real-world efficiency (0–10.0)' },
   { key: 'nvhLevels', label: 'NVH Levels (Engine & Cabin Silence)', subGroup: 'Core Scores', defaultWeight: 45, minWeight: 0, maxWeight: 100, notes: 'Engine refinement, road/wind noise insulation (0–10)' },
   { key: 'safety', label: 'Structural Safety & Build Quality', subGroup: 'Core Scores', defaultWeight: 25, minWeight: 0, maxWeight: 100, notes: 'Crash test score, structural integrity & build quality' },
-  { key: 'groundClearance', label: 'Ground Clearance', subGroup: 'Core Scores', defaultWeight: 25, minWeight: 0, maxWeight: 60, notes: 'Unladen clearance for speed breakers & rough patches' },
-  { key: 'transmission', label: 'Transmission', subGroup: 'Core Scores', defaultWeight: 35, minWeight: 0, maxWeight: 80, notes: 'Gearbox smoothness & convenience rubric (0–10)' },
+  { key: 'groundClearance', label: 'Ground Clearance', subGroup: 'Core Scores', defaultWeight: 25, minWeight: 0, maxWeight: 100, notes: 'Unladen clearance for speed breakers & rough patches' },
+  { key: 'transmission', label: 'Transmission', subGroup: 'Core Scores', defaultWeight: 35, minWeight: 0, maxWeight: 100, notes: 'Gearbox smoothness & convenience rubric (0–10)' },
 ];
 
 export const MUST_HAVE_META: SubCategoryMeta<MustHaveKey>[] = [
-  { key: 'infotainment', label: 'Infotainment w/ Wireless Connectivity', subGroup: 'Must Have', defaultWeight: 25, minWeight: 0, maxWeight: 45, notes: 'Scored via 10-pt additive rubric' },
-  { key: 'rearAc', label: 'Rear AC', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 35 },
-  { key: 'pushStartKeyless', label: 'Push Start/Stop + Keyless Entry', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 35 },
-  { key: 'camera360', label: '360° Camera', subGroup: 'Important', defaultWeight: 30, minWeight: 0, maxWeight: 45, notes: '360°: full | Reverse + Guidance: 65% | Reverse Only: 30%' },
-  { key: 'epbAutoHold', label: 'Electronic Parking Brake + Auto Hold', subGroup: 'Important', defaultWeight: 16, minWeight: 0, maxWeight: 30 },
-  { key: 'alloyWheels', label: 'Alloy Wheels', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30, notes: 'Scored via 10-pt Wheels rubric' },
-  { key: 'cruiseControl', label: 'Cruise Control', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30 },
-  { key: 'autoAc', label: 'Auto AC', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 30 },
-  { key: 'autoFoldingOrvm', label: 'Auto Folding ORVM', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Auto Folding: full | Electric Folding: 70%' },
-  { key: 'armrest', label: 'Armrest (Front & Rear)', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 25, notes: 'Front & Rear: full | Front Only: 65%' },
-  { key: 'adjRearHeadrests', label: 'Adjustable Rear Headrests', subGroup: 'Important', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
-  { key: 'autoHeadlamps', label: 'Auto Headlamps', subGroup: 'Important', defaultWeight: 8, minWeight: 0, maxWeight: 20 },
-  { key: 'splitRearSeats', label: 'Split-Folding Rear Seats', subGroup: 'Important', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
-  { key: 'ledHeadlamps', label: 'LED/Projector Headlamps & DRLs', subGroup: 'Safety Useful', defaultWeight: 15, minWeight: 0, maxWeight: 30, notes: 'Scored via 10-pt Lighting rubric' },
-  { key: 'allWheelDisc', label: 'All-Wheel Disc Brakes', subGroup: 'Safety Useful', defaultWeight: 12, minWeight: 0, maxWeight: 30 },
-  { key: 'driverSeatHeight', label: 'Driver Seat Height Adjustment', subGroup: 'Safety Useful', defaultWeight: 12, minWeight: 0, maxWeight: 25 },
-  { key: 'hillAssist', label: 'Hill Start / Descent Assist', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
-  { key: 'telescopicSteering', label: 'Telescopic Steering', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
-  { key: 'rearWiperWasher', label: 'Rear Wiper & Washer', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
-  { key: 'rearDefogger', label: 'Rear Defogger', subGroup: 'Safety Useful', defaultWeight: 9, minWeight: 0, maxWeight: 20 },
-  { key: 'fogLights', label: 'Fog Lights (LED/Halogen, F&R)', subGroup: 'Safety Useful', defaultWeight: 8, minWeight: 0, maxWeight: 20, notes: 'LED: full | Halogen fog lights: -1.0 penalty' },
-  { key: 'blindSpotMonitor', label: 'Blind Spot Monitor', subGroup: 'Safety Useful', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
-  { key: 'tpms', label: 'TPMS', subGroup: 'Safety Useful', defaultWeight: 6, minWeight: 0, maxWeight: 20 },
+  { key: 'infotainment', label: 'Infotainment w/ Wireless Connectivity', subGroup: 'Must Have', defaultWeight: 25, minWeight: 0, maxWeight: 50, notes: 'Scored via 10-pt additive rubric' },
+  { key: 'rearAc', label: 'Rear AC', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 50 },
+  { key: 'pushStartKeyless', label: 'Push Start/Stop + Keyless Entry', subGroup: 'Must Have', defaultWeight: 18, minWeight: 0, maxWeight: 50 },
+  { key: 'camera360', label: '360° Camera', subGroup: 'Important', defaultWeight: 30, minWeight: 0, maxWeight: 50, notes: '360°: full | Reverse + Guidance: 65% | Reverse Only: 30%' },
+  { key: 'epbAutoHold', label: 'Electronic Parking Brake + Auto Hold', subGroup: 'Important', defaultWeight: 16, minWeight: 0, maxWeight: 50 },
+  { key: 'alloyWheels', label: 'Alloy Wheels', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 50, notes: 'Scored via 10-pt Wheels rubric' },
+  { key: 'cruiseControl', label: 'Cruise Control', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 50 },
+  { key: 'autoAc', label: 'Auto AC', subGroup: 'Important', defaultWeight: 15, minWeight: 0, maxWeight: 50 },
+  { key: 'autoFoldingOrvm', label: 'Auto Folding ORVM', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 50, notes: 'Auto Folding: full | Electric Folding: 70%' },
+  { key: 'armrest', label: 'Armrest (Front & Rear)', subGroup: 'Important', defaultWeight: 12, minWeight: 0, maxWeight: 50, notes: 'Front & Rear: full | Front Only: 65%' },
+  { key: 'adjRearHeadrests', label: 'Adjustable Rear Headrests', subGroup: 'Important', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'autoHeadlamps', label: 'Auto Headlamps', subGroup: 'Important', defaultWeight: 8, minWeight: 0, maxWeight: 50 },
+  { key: 'splitRearSeats', label: 'Split-Folding Rear Seats', subGroup: 'Important', defaultWeight: 7, minWeight: 0, maxWeight: 50 },
+  { key: 'ledHeadlamps', label: 'LED/Projector Headlamps & DRLs', subGroup: 'Safety Useful', defaultWeight: 15, minWeight: 0, maxWeight: 50, notes: 'Scored via 10-pt Lighting rubric' },
+  { key: 'allWheelDisc', label: 'All-Wheel Disc Brakes', subGroup: 'Safety Useful', defaultWeight: 12, minWeight: 0, maxWeight: 50 },
+  { key: 'driverSeatHeight', label: 'Driver Seat Height Adjustment', subGroup: 'Safety Useful', defaultWeight: 12, minWeight: 0, maxWeight: 50 },
+  { key: 'hillAssist', label: 'Hill Start / Descent Assist', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'telescopicSteering', label: 'Telescopic Steering', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'rearWiperWasher', label: 'Rear Wiper & Washer', subGroup: 'Safety Useful', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'rearDefogger', label: 'Rear Defogger', subGroup: 'Safety Useful', defaultWeight: 9, minWeight: 0, maxWeight: 50 },
+  { key: 'fogLights', label: 'Fog Lights (LED/Halogen, F&R)', subGroup: 'Safety Useful', defaultWeight: 8, minWeight: 0, maxWeight: 50, notes: 'LED: full | Halogen fog lights: -1.0 penalty' },
+  { key: 'blindSpotMonitor', label: 'Blind Spot Monitor', subGroup: 'Safety Useful', defaultWeight: 7, minWeight: 0, maxWeight: 50 },
+  { key: 'tpms', label: 'TPMS', subGroup: 'Safety Useful', defaultWeight: 6, minWeight: 0, maxWeight: 50 },
 ];
 
 export const FEEL_GOOD_META: SubCategoryMeta<FeelGoodKey>[] = [
-  { key: 'panoramicSunroof', label: 'Panoramic Sunroof', subGroup: 'Good to Have', defaultWeight: 30, minWeight: 0, maxWeight: 45, notes: 'Panoramic: full | Standard Sunroof: 50%' },
-  { key: 'paddleShifter', label: 'Paddle Shifter + Manual Override', subGroup: 'Good to Have', defaultWeight: 8, minWeight: 0, maxWeight: 20, notes: 'Both: full | Single: 62.5%' },
-  { key: 'rearMiddleHeadrest', label: 'Rear Middle Headrests', subGroup: 'Good to Have', defaultWeight: 9, minWeight: 0, maxWeight: 20 },
-  { key: 'autoDimmingIrvm', label: 'Auto-Dimming IRVM', subGroup: 'Good to Have', defaultWeight: 8, minWeight: 0, maxWeight: 20 },
-  { key: 'rainSensingWiper', label: 'Rain-Sensing Wiper', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
-  { key: 'dashcam', label: 'Dashcam', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
-  { key: 'typeCWirelessCharger', label: 'Front & Rear Type-C + Wireless Charger', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 20 },
-  { key: 'windowSunblinds', label: 'Window Sunblinds', subGroup: 'Good to Have', defaultWeight: 6, minWeight: 0, maxWeight: 20 },
-  { key: 'corneringLights', label: 'Cornering Lights', subGroup: 'Good to Have', defaultWeight: 5, minWeight: 0, maxWeight: 20 },
-  { key: 'driveModes', label: 'Drive Modes', subGroup: 'Good to Have', defaultWeight: 5, minWeight: 0, maxWeight: 20 },
-  { key: 'ventilatedSeats', label: 'Ventilated Seats', subGroup: 'Luxe', defaultWeight: 25, minWeight: 0, maxWeight: 40 },
-  { key: 'adas', label: 'ADAS', subGroup: 'Luxe', defaultWeight: 20, minWeight: 0, maxWeight: 40, notes: 'Scored via 10-pt ADAS rubric' },
-  { key: 'leatherette', label: 'Leatherette Upholstery', subGroup: 'Luxe', defaultWeight: 10, minWeight: 0, maxWeight: 20 },
-  { key: 'rearSeatRecline', label: 'Rear Seat Recline', subGroup: 'Luxe', defaultWeight: 10, minWeight: 0, maxWeight: 25 },
-  { key: 'electricSeatMemory', label: 'Electric Seat Adj. w/ Memory', subGroup: 'Luxe', defaultWeight: 8, minWeight: 0, maxWeight: 25 },
-  { key: 'electricTailgate', label: 'Electric Tailgate', subGroup: 'Luxe', defaultWeight: 7, minWeight: 0, maxWeight: 20, notes: 'Scored via 10-pt Tailgate rubric' },
-  { key: 'dualZoneAc', label: 'Dual-Zone Auto AC', subGroup: 'Luxe', defaultWeight: 6, minWeight: 0, maxWeight: 15 },
-  { key: 'oneTouchWindows', label: 'All Window One-Touch Up/Down', subGroup: 'Luxe', defaultWeight: 6, minWeight: 0, maxWeight: 15 },
-  { key: 'extendedThighSupport', label: 'Extended Thigh Support', subGroup: 'Luxe', defaultWeight: 5, minWeight: 0, maxWeight: 15 },
-  { key: 'terrainModes', label: 'Terrain Modes', subGroup: 'Luxe', defaultWeight: 4, minWeight: 0, maxWeight: 15 },
-  { key: 'airPurifier', label: 'Air Purifier', subGroup: 'Luxe', defaultWeight: 4, minWeight: 0, maxWeight: 15 },
-  { key: 'ambientLights', label: 'Ambient Lights', subGroup: 'Luxe', defaultWeight: 3, minWeight: 0, maxWeight: 15 },
+  { key: 'panoramicSunroof', label: 'Panoramic Sunroof', subGroup: 'Good to Have', defaultWeight: 30, minWeight: 0, maxWeight: 50, notes: 'Panoramic: full | Standard Sunroof: 50%' },
+  { key: 'paddleShifter', label: 'Paddle Shifter + Manual Override', subGroup: 'Good to Have', defaultWeight: 8, minWeight: 0, maxWeight: 50, notes: 'Both: full | Single: 62.5%' },
+  { key: 'rearMiddleHeadrest', label: 'Rear Middle Headrests', subGroup: 'Good to Have', defaultWeight: 9, minWeight: 0, maxWeight: 50 },
+  { key: 'autoDimmingIrvm', label: 'Auto-Dimming IRVM', subGroup: 'Good to Have', defaultWeight: 8, minWeight: 0, maxWeight: 50 },
+  { key: 'rainSensingWiper', label: 'Rain-Sensing Wiper', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 50 },
+  { key: 'dashcam', label: 'Dashcam', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 50 },
+  { key: 'typeCWirelessCharger', label: 'Front & Rear Type-C + Wireless Charger', subGroup: 'Good to Have', defaultWeight: 7, minWeight: 0, maxWeight: 50 },
+  { key: 'windowSunblinds', label: 'Window Sunblinds', subGroup: 'Good to Have', defaultWeight: 6, minWeight: 0, maxWeight: 50 },
+  { key: 'corneringLights', label: 'Cornering Lights', subGroup: 'Good to Have', defaultWeight: 5, minWeight: 0, maxWeight: 50 },
+  { key: 'driveModes', label: 'Drive Modes', subGroup: 'Good to Have', defaultWeight: 5, minWeight: 0, maxWeight: 50 },
+  { key: 'ventilatedSeats', label: 'Ventilated Seats', subGroup: 'Luxe', defaultWeight: 25, minWeight: 0, maxWeight: 50 },
+  { key: 'adas', label: 'ADAS', subGroup: 'Luxe', defaultWeight: 20, minWeight: 0, maxWeight: 50, notes: 'Scored via 10-pt ADAS rubric' },
+  { key: 'leatherette', label: 'Leatherette Upholstery', subGroup: 'Luxe', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'rearSeatRecline', label: 'Rear Seat Recline', subGroup: 'Luxe', defaultWeight: 10, minWeight: 0, maxWeight: 50 },
+  { key: 'electricSeatMemory', label: 'Electric Seat Adj. w/ Memory', subGroup: 'Luxe', defaultWeight: 8, minWeight: 0, maxWeight: 50 },
+  { key: 'electricTailgate', label: 'Electric Tailgate', subGroup: 'Luxe', defaultWeight: 7, minWeight: 0, maxWeight: 50, notes: 'Scored via 10-pt Tailgate rubric' },
+  { key: 'dualZoneAc', label: 'Dual-Zone Auto AC', subGroup: 'Luxe', defaultWeight: 6, minWeight: 0, maxWeight: 50 },
+  { key: 'oneTouchWindows', label: 'All Window One-Touch Up/Down', subGroup: 'Luxe', defaultWeight: 6, minWeight: 0, maxWeight: 50 },
+  { key: 'extendedThighSupport', label: 'Extended Thigh Support', subGroup: 'Luxe', defaultWeight: 5, minWeight: 0, maxWeight: 50 },
+  { key: 'terrainModes', label: 'Terrain Modes', subGroup: 'Luxe', defaultWeight: 4, minWeight: 0, maxWeight: 50 },
+  { key: 'airPurifier', label: 'Air Purifier', subGroup: 'Luxe', defaultWeight: 4, minWeight: 0, maxWeight: 50 },
+  { key: 'ambientLights', label: 'Ambient Lights', subGroup: 'Luxe', defaultWeight: 3, minWeight: 0, maxWeight: 50 },
 ];
 
 export function createDefaultWeights(): WeightConfig {
@@ -456,19 +456,9 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
     config: createDefaultWeights(),
   },
   {
-    id: 'same-car-65-25-10',
-    name: '65:25:10 Same-Car Variant',
-    description: 'Alternative split when comparing variants of the same car model.',
-    isBuiltIn: true,
-    config: {
-      ...createDefaultWeights(),
-      pillars: { core: 65, mustHave: 25, feelGood: 10 },
-    },
-  },
-  {
     id: 'city-auto',
     name: 'City Auto Commuter',
-    description: 'Boosts transmission smoothness, fuel efficiency, 360 camera, and daily usability.',
+    description: 'Boosts transmission smoothness, fuel efficiency, ride comfort, 360° camera, and daily usability.',
     isBuiltIn: true,
     config: (() => {
       const base = createDefaultWeights();
@@ -476,10 +466,14 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
         pillars: { core: 65, mustHave: 25, feelGood: 10 },
         coreWeights: {
           ...base.coreWeights,
-          transmission: 60,
-          fuelEfficiency: 75,
-          rideComfort: 85,
-          handlingStability: 45,
+          enginePerformance: 35,
+          transmission: 80,
+          fuelEfficiency: 80,
+          rideComfort: 90,
+          handlingStability: 25,
+          nvhLevels: 65,
+          safety: 40,
+          groundClearance: 35,
         },
         mustHaveWeights: {
           ...base.mustHaveWeights,
@@ -487,6 +481,7 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
           autoFoldingOrvm: 20,
           epbAutoHold: 22,
           autoAc: 20,
+          cruiseControl: 8,
         },
         feelGoodWeights: {
           ...base.feelGoodWeights,
@@ -499,17 +494,17 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
   {
     id: 'performance',
     name: 'Enthusiast Performance',
-    description: 'Prioritizes engine punch, handling stability, all-wheel discs, and paddle shifters.',
+    description: '85:10:5 split prioritizing engine punch, handling stability, all-wheel discs, and paddle shifters.',
     isBuiltIn: true,
     config: (() => {
       const base = createDefaultWeights();
       return {
-        pillars: { core: 75, mustHave: 15, feelGood: 10 },
+        pillars: { core: 85, mustHave: 10, feelGood: 5 },
         coreWeights: {
           ...base.coreWeights,
           enginePerformance: 100,
           handlingStability: 90,
-          transmission: 55,
+          transmission: 0,
           fuelEfficiency: 25,
         },
         mustHaveWeights: {
@@ -529,18 +524,27 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
   {
     id: 'mileage-reliability',
     name: 'Mileage & Reliability',
-    description: 'Heavy weighting on real-world fuel efficiency, long-term reliability, and ride comfort.',
+    description: '85:10:5 split prioritizing Reliability and Fuel Efficiency (100 each) over raw power.',
     isBuiltIn: true,
     config: (() => {
       const base = createDefaultWeights();
       return {
-        pillars: { core: 78, mustHave: 17, feelGood: 5 },
+        pillars: { core: 85, mustHave: 10, feelGood: 5 },
         coreWeights: {
-          ...base.coreWeights,
-          fuelEfficiency: 85,
           reliability: 100,
-          rideComfort: 85,
-          enginePerformance: 60,
+          enginePerformance: 25,
+          legroom: 15,
+          rearSeatWidth: 15,
+          headroom: 10,
+          bootspace: 10,
+          interiorQuality: 30,
+          rideComfort: 55,
+          handlingStability: 25,
+          fuelEfficiency: 100,
+          nvhLevels: 25,
+          safety: 10,
+          groundClearance: 10,
+          transmission: 0,
         },
         mustHaveWeights: base.mustHaveWeights,
         feelGoodWeights: base.feelGoodWeights,
@@ -550,12 +554,66 @@ export const BUILT_IN_PRESETS: WeightPreset[] = [
   {
     id: 'feature-luxe',
     name: 'Feature-Rich & Luxe',
-    description: 'Elevates Must Have and Feel Good features like sunroof, ADAS, and ventilated seats.',
+    description: 'Elevates cabin comfort, silence, Must Have and Feel Good features like sunroof, ADAS, and ventilated seats.',
     isBuiltIn: true,
-    config: {
-      ...createDefaultWeights(),
-      pillars: { core: 50, mustHave: 30, feelGood: 20 },
-    },
+    config: (() => {
+      const base = createDefaultWeights();
+      return {
+        pillars: { core: 50, mustHave: 30, feelGood: 20 },
+        coreWeights: {
+          ...base.coreWeights,
+          reliability: 75,
+          enginePerformance: 45,
+          interiorQuality: 95,
+          rideComfort: 90,
+          handlingStability: 35,
+          fuelEfficiency: 40,
+          nvhLevels: 80,
+          safety: 50,
+          transmission: 55,
+        },
+        mustHaveWeights: base.mustHaveWeights,
+        feelGoodWeights: {
+          ...base.feelGoodWeights,
+          panoramicSunroof: 40,
+          ventilatedSeats: 38,
+          adas: 30,
+          leatherette: 18,
+          dualZoneAc: 16,
+          electricSeatMemory: 16,
+        },
+      };
+    })(),
+  },
+  {
+    id: 'same-car-65-25-10',
+    name: '10:50:40 Same-Car Variant',
+    description: 'Compares trims of the same car by keeping only engine & gearbox-dependent core scores active.',
+    isBuiltIn: true,
+    config: (() => {
+      const base = createDefaultWeights();
+      return {
+        pillars: { core: 10, mustHave: 50, feelGood: 40 },
+        coreWeights: {
+          reliability: base.coreWeights.reliability,
+          enginePerformance: base.coreWeights.enginePerformance,
+          legroom: 0,
+          rearSeatWidth: 0,
+          headroom: 0,
+          bootspace: 0,
+          interiorQuality: 0,
+          rideComfort: 0,
+          handlingStability: 0,
+          fuelEfficiency: base.coreWeights.fuelEfficiency,
+          nvhLevels: 0,
+          safety: 0,
+          groundClearance: 0,
+          transmission: base.coreWeights.transmission,
+        },
+        mustHaveWeights: base.mustHaveWeights,
+        feelGoodWeights: base.feelGoodWeights,
+      };
+    })(),
   },
 ];
 
@@ -568,7 +626,8 @@ export function calcReliabilityScore(
   transmission: Transmission,
   powerBhp: number,
   cylinders?: 3 | 4,
-  dctClutchType?: 'wet' | 'dry'
+  dctClutchType?: 'wet' | 'dry',
+  batteryKwh?: number
 ): ReliabilityTrace {
   const b = brand.trim().toLowerCase();
   let brandScore = 8;
@@ -576,7 +635,7 @@ export function calcReliabilityScore(
 
   if (['toyota', 'maruti', 'maruti suzuki', 'suzuki'].includes(b)) {
     brandScore = 10;
-    brandLabel = `${brand} (Toyota/Maruti: 10)`;
+    brandLabel = `${brand} (Toyota/Suzuki: 10)`;
   } else if (b === 'honda') {
     brandScore = 9.5;
     brandLabel = `${brand} (9.5)`;
@@ -584,34 +643,45 @@ export function calcReliabilityScore(
     brandScore = 9;
     brandLabel = `${brand} (Hyundai/Kia: 9)`;
   } else if (['skoda', 'vw', 'volkswagen'].includes(b)) {
-    brandScore = 8;
-    brandLabel = `${brand} (Skoda/VW: 8)`;
+    brandScore = 7;
+    brandLabel = `${brand} (Skoda/VW: 7)`;
   } else if (['renault', 'nissan'].includes(b)) {
-    brandScore = 8;
-    brandLabel = `${brand} (Renault/Nissan: 8)`;
+    brandScore = 7;
+    brandLabel = `${brand} (Renault/Nissan: 7)`;
   } else if (b === 'mg') {
-    brandScore = 8;
-    brandLabel = `${brand} (8)`;
+    brandScore = 7;
+    brandLabel = `${brand} (7)`;
   } else if (b === 'mahindra') {
-    brandScore = 7.25;
-    brandLabel = `${brand} (7.25)`;
+    brandScore = 6;
+    brandLabel = `${brand} (6)`;
   } else if (b === 'tata') {
-    brandScore = 6.5;
-    brandLabel = `${brand} (6.5)`;
+    brandScore = 5;
+    brandLabel = `${brand} (5)`;
   }
 
   let engineModifier = 0;
   let engineReason = '4C NA (0)';
   const inferredCyl: 3 | 4 =
-    cylinders ?? (powertrain === 'Turbo Petrol' && powerBhp <= 125 ? 3 : powertrain === 'NA Petrol' && powerBhp <= 95 ? 3 : 4);
+    cylinders ??
+    (powertrain === 'Turbo Petrol' && powerBhp <= 125
+      ? 3
+      : (powertrain === 'NA Petrol' || powertrain === 'CNG') && powerBhp <= 95
+        ? 3
+        : 4);
 
   if (powertrain === 'EV') {
-    engineModifier = 0;
-    engineReason = 'EV (0)';
+    const kwh = batteryKwh ?? 0;
+    if (kwh < 42) {
+      engineModifier = -1.0;
+      engineReason = `EV < 42 kWh (${kwh ? `${kwh} kWh` : 'standard'}: -1.00)`;
+    } else {
+      engineModifier = 0;
+      engineReason = `EV ≥ 42 kWh (${kwh} kWh: 0)`;
+    }
   } else if (powertrain === 'Strong Hybrid') {
     const trusted = ['toyota', 'maruti', 'maruti suzuki', 'suzuki', 'honda'].includes(b);
     engineModifier = trusted ? 0 : -0.5;
-    engineReason = trusted ? 'Strong-Hybrid Toyota/Maruti/Honda (0)' : 'Strong-Hybrid others (-0.50)';
+    engineReason = trusted ? 'Strong-Hybrid Toyota/Suzuki/Honda (0)' : 'Strong-Hybrid others (-0.50)';
   } else if (powertrain === 'Diesel') {
     engineModifier = -0.75;
     engineReason = '4C Diesel (-0.75)';
@@ -659,8 +729,8 @@ export function calcReliabilityScore(
     gearboxReason = 'AMT (-0.50)';
   } else if (transmission === 'DCT') {
     const isWet = dctClutchType === 'wet' || (dctClutchType === undefined && powerBhp >= 150);
-    gearboxModifier = isWet ? -0.75 : -1.25;
-    gearboxReason = isWet ? 'DCT wet clutch (-0.75)' : 'DCT dry clutch (-1.25)';
+    gearboxModifier = isWet ? -0.75 : -1.5;
+    gearboxReason = isWet ? 'DCT wet clutch (-0.75)' : 'DCT dry clutch (-1.50)';
   }
 
   const unclamped = Math.round((brandScore + engineModifier + gearboxModifier) * 100) / 100;
@@ -682,14 +752,15 @@ export function calcReliabilityScore(
 }
 
 /**
- * Exact implementation of the Engine Performance & Smoothness formula (Weight 85) from Scoring Reference sheet:
- * Score = (bhp * 0.028) + (Nm * 0.018) + Transmission Mod + CNG Mod
+ * Exact implementation of the Engine Performance formula (Weight 85) from Scoring Reference sheet:
+ * Score = (bhp * 0.028) + (Nm * 0.018) + Transmission Mod + CNG Mod + Brand Mod
  */
 export function calcEnginePerformanceScore(
   powerBhp: number,
   torqueNm: number,
   powertrain: Powertrain,
-  transmission: Transmission
+  transmission: Transmission,
+  brand = ''
 ): EnginePerformanceTrace {
   const bhpContribution = Math.round(powerBhp * 0.028 * 1000) / 1000;
   const torqueContribution = Math.round(torqueNm * 0.018 * 1000) / 1000;
@@ -713,7 +784,13 @@ export function calcEnginePerformanceScore(
   const cngModifier = powertrain === 'CNG' ? -0.5 : 0;
   const cngReason = powertrain === 'CNG' ? 'CNG (-0.50)' : 'Non-CNG (0.00)';
 
-  const unclamped = Math.round((bhpContribution + torqueContribution + transmissionModifier + cngModifier) * 100) / 100;
+  const b = brand.trim().toLowerCase();
+  const isSkodaVw = ['skoda', 'vw', 'volkswagen'].includes(b);
+  const brandModifier = isSkodaVw ? 1.0 : 0;
+  const brandReason = isSkodaVw ? `${brand} (Skoda/VW: +1.00)` : `${brand || 'Standard'} (0.00)`;
+
+  const unclamped =
+    Math.round((bhpContribution + torqueContribution + transmissionModifier + cngModifier + brandModifier) * 100) / 100;
   const clamped = Math.round(Math.min(10, Math.max(0, unclamped)) * 100) / 100;
   const clampedReason =
     unclamped > 10 ? 'Capped at 10.00' : unclamped < 0 ? 'Floored at 0.00' : null;
@@ -726,6 +803,8 @@ export function calcEnginePerformanceScore(
     transmissionReason,
     cngModifier,
     cngReason,
+    brandModifier,
+    brandReason,
     unclamped,
     clampedReason,
   };
@@ -783,7 +862,7 @@ function fallbackLegroom(car: CarModel): number {
   if (car.coreBase.legroom !== undefined) return car.coreBase.legroom;
   if (car.seatingCapacity === 7) return 8.4;
   if (car.bodyStyle.toLowerCase().includes('sedan')) return 8.0;
-  if (car.primarySegment === 'Mid-Compact SUV') return 7.8;
+  if (car.primarySegment === 'Compact/Midsize SUV') return 7.8;
   if (car.primarySegment === 'Sub-Compact SUV') return 6.8;
   return 6.0;
 }
@@ -791,7 +870,7 @@ function fallbackLegroom(car: CarModel): number {
 function fallbackRearSeatWidth(car: CarModel): number {
   if (car.coreBase.rearSeatWidth !== undefined) return car.coreBase.rearSeatWidth;
   if (car.seatingCapacity === 7) return 8.2;
-  if (car.primarySegment === 'Mid-Compact SUV') return 7.8;
+  if (car.primarySegment === 'Compact/Midsize SUV') return 7.8;
   if (car.primarySegment === 'Sub-Compact SUV') return 6.8;
   if (car.bodyStyle.toLowerCase().includes('sedan')) return 7.2;
   return 6.0;
@@ -852,7 +931,7 @@ export function calcFuelEfficiency(
     };
   }
 
-  let baseScore = 3.5;
+  let baseScore = 3.0;
   let baseReason = `Large Turbo (>165 bhp: ${powerBhp} bhp)`;
 
   if (powertrain === 'Strong Hybrid' || powertrain === 'CNG') {
@@ -862,15 +941,16 @@ export function calcFuelEfficiency(
     baseScore = 7.5;
     baseReason = 'Diesel';
   } else if (powertrain === 'NA Petrol' && powerBhp <= 110) {
-    baseScore = 5.5;
+    baseScore = 6.0;
     baseReason = `NA Petrol (≤110 bhp: ${powerBhp} bhp)`;
+  } else if (powertrain === 'NA Petrol') {
+    baseScore = 5.5;
+    baseReason = `NA Petrol (>110 bhp: ${powerBhp} bhp)`;
   } else if (powerBhp <= 125) {
-    baseScore = 5.0;
-    baseReason = powertrain === 'NA Petrol'
-      ? `NA Petrol (>110 bhp: ${powerBhp} bhp)`
-      : `Small Turbo (≤125 bhp: ${powerBhp} bhp)`;
+    baseScore = 4.75;
+    baseReason = `Small Turbo (≤125 bhp: ${powerBhp} bhp)`;
   } else if (powerBhp <= 165) {
-    baseScore = 4.5;
+    baseScore = 4.0;
     baseReason = `Performance Turbo (126–165 bhp: ${powerBhp} bhp)`;
   }
 
@@ -879,14 +959,11 @@ export function calcFuelEfficiency(
   let brandReason = `${brand} (0.00)`;
 
   if (['suzuki', 'maruti', 'maruti suzuki', 'toyota'].includes(b)) {
-    brandModifier = 0.5;
-    brandReason = `${brand} (+0.50)`;
-  } else if (['skoda', 'vw', 'volkswagen', 'renault', 'nissan'].includes(b)) {
+    brandModifier = 1.0;
+    brandReason = `${brand} (+1.00)`;
+  } else if (['skoda', 'vw', 'volkswagen', 'renault', 'nissan', 'tata', 'mahindra'].includes(b)) {
     brandModifier = -0.25;
     brandReason = `${brand} (-0.25)`;
-  } else if (['tata', 'mahindra'].includes(b)) {
-    brandModifier = -0.5;
-    brandReason = `${brand} (-0.50)`;
   }
 
   let transmissionModifier = 0;
@@ -902,16 +979,16 @@ export function calcFuelEfficiency(
       transmissionReason = 'iMT (0.00)';
     }
   } else if (transmission === 'TC') {
-    transmissionModifier = -0.5;
-    transmissionReason = 'TC (-0.50)';
+    transmissionModifier = -0.25;
+    transmissionReason = 'TC (-0.25)';
   }
 
   const unclamped = Math.round((baseScore + brandModifier + transmissionModifier) * 100) / 100;
-  const clamped = Math.round(Math.min(8.5, Math.max(3.0, unclamped)) * 100) / 100;
+  const clamped = Math.round(Math.min(8.5, Math.max(0, unclamped)) * 100) / 100;
 
   let clampedReason: string | null = null;
   if (unclamped > 8.5) clampedReason = 'Capped at 8.50 max for non-EVs';
-  if (unclamped < 3.0) clampedReason = 'Floored at 3.00 min for non-EVs';
+  if (unclamped < 0) clampedReason = 'Floored at 0.00 min';
 
   return {
     score: clamped,
@@ -1107,13 +1184,15 @@ export function scoreVariantRaw(
     variant.transmission,
     variant.powerBhp,
     variant.cylinders,
-    variant.dctClutchType
+    variant.dctClutchType,
+    variant.batteryKwh
   );
   const enginePerformanceTrace = calcEnginePerformanceScore(
     variant.powerBhp,
     variant.torqueNm,
     variant.powertrain,
-    variant.transmission
+    variant.transmission,
+    car.brand
   );
   const transmissionTrace = calcTransmissionScore(
     variant.powertrain,
@@ -1161,6 +1240,11 @@ export function scoreVariantRaw(
   const coreRawMap: Record<CoreKey, number> = vs
     ? {
         ...vs.core,
+        fuelEfficiency: feTrace.score,
+        reliability: reliabilityTrace.score,
+        ...(enginePerformanceTrace.brandModifier !== 0
+          ? { enginePerformance: enginePerformanceTrace.score }
+          : {}),
         ...(txMod ? { transmission: transmissionTrace.score } : {}),
       }
     : {

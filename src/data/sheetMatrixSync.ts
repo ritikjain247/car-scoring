@@ -23,8 +23,8 @@ export const NEW_SHEET_MODELS: CarModel[] = [
     id: 'curvv',
     name: 'Curvv',
     brand: 'Tata',
-    primarySegment: 'Mid-Compact SUV',
-    segments: ['Mid-Compact SUV'],
+    primarySegment: 'Compact/Midsize SUV',
+    segments: ['Compact/Midsize SUV'],
     bodyStyle: 'SUV Coupe',
     groundClearanceMm: 208,
     bootSpaceL: 500,
@@ -38,8 +38,8 @@ export const NEW_SHEET_MODELS: CarModel[] = [
     id: 'basalt-x',
     name: 'Basalt-X',
     brand: 'Citroen',
-    primarySegment: 'Mid-Compact SUV',
-    segments: ['Mid-Compact SUV'],
+    primarySegment: 'Compact/Midsize SUV',
+    segments: ['Compact/Midsize SUV'],
     bodyStyle: 'SUV Coupe',
     groundClearanceMm: 180,
     bootSpaceL: 470,
@@ -76,7 +76,7 @@ export const NEW_SHEET_MODELS: CarModel[] = [
     seatingCapacity: 5,
     ncapRating: '3-Star (Euro NCAP ref.)',
     dimensionsMm: { length: 3985, width: 1645, height: 1720, wheelbase: 2590 },
-    coreBase: { reliability: 9.0, rideComfort: 7.2, handlingStability: 6.4, safety: 6.6, groundClearance: 9.4 },
+    coreBase: { reliability: 9.0, rideComfort: 4.5, interiorQuality: 3.5, handlingStability: 6.4, safety: 6.6, groundClearance: 9.4 },
     summary: 'Compact ladder-frame 4WD with ALLGRIP Pro low-range transfer case, built for trails and narrow hill roads.',
   },
   {
@@ -209,16 +209,20 @@ export function applySheetModelOverrides(models: CarModel[]): CarModel[] {
       };
     }
 
-    // Ensure Magnite appears in both Micro SUV & Sub-Compact SUV sheets without duplicating variants
+    // Keep Magnite strictly in Sub-Compact SUV (remove from Micro SUV)
     if (car.id === 'magnite') {
-      const segs = Array.from(new Set<Segment>([...next.segments, 'Micro SUV', 'Sub-Compact SUV']));
-      next = { ...next, segments: segs };
+      const segs = Array.from(new Set<Segment>([...next.segments.filter((s) => s !== 'Micro SUV'), 'Sub-Compact SUV']));
+      next = { ...next, primarySegment: 'Sub-Compact SUV', segments: segs };
     }
 
-    // Ensure Bayon appears in Mid-Compact SUV sheet matrix
+    // Keep Bayon strictly in Compact/Midsize SUV (>4m)
     if (car.id === 'bayon') {
-      const segs = Array.from(new Set<Segment>([...next.segments, 'Mid-Compact SUV']));
-      next = { ...next, segments: segs };
+      next = {
+        ...next,
+        primarySegment: 'Compact/Midsize SUV',
+        segments: ['Compact/Midsize SUV'],
+        bodyStyle: 'Compact/Midsize Crossover',
+      };
     }
 
     // Fill known official dimensions only when missing (never overrides verified sheet dimensions)
@@ -423,12 +427,21 @@ function parseEntryPowertrain(entry: SheetTrimEntry): {
     spec = parsedSpecs[0];
   }
 
+  let cylinders = spec?.cylinders;
+  if (
+    cylinders === undefined &&
+    powertrain === 'CNG' &&
+    ['baleno', 'brezza', 'grand-vitara', 'hyryder', 'victoris'].includes(entry.carId)
+  ) {
+    cylinders = 4;
+  }
+
   return {
     powertrain,
     transmission,
     powerBhp: spec?.bhp ?? 100,
     torqueNm: spec?.torqueNm ?? 140,
-    cylinders: spec?.cylinders,
+    cylinders,
   };
 }
 
@@ -624,9 +637,15 @@ export function applySheetVariantSync(
         entry.carId === 'seltos' && parsed.transmission === 'DCT'
           ? 7.3
           : inferTxScore(parsed.powertrain, parsed.transmission),
-      ...(entry.carId === 'seltos' && parsed.transmission === 'DCT'
-        ? { dctClutchType: 'dry' as const }
-        : {}),
+      ...(parsed.transmission === 'DCT' &&
+      ['nexon', 'curvv', 'altroz', 'sierra'].includes(entry.carId)
+        ? { dctClutchType: 'wet' as const }
+        : parsed.transmission === 'DCT' &&
+            ['seltos', 'venue', 'sonet', 'syros', 'clavis', 'creta', 'verna', 'alcazar'].includes(
+              entry.carId
+            )
+          ? { dctClutchType: 'dry' as const }
+          : {}),
       ...(parsed.cylinders ? { cylinders: parsed.cylinders } : {}),
       ...(entry.note ? { reviewerNote: entry.note } : {}),
       rubrics: buildRubrics(tier),

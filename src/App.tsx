@@ -4,6 +4,7 @@ import { CarDetailView } from './components/CarDetailView';
 import { CompareTray } from './components/CompareTray';
 import { CompareView } from './components/CompareView';
 import { DashboardView } from './components/DashboardView';
+import { HomeView } from './components/HomeView';
 import { ScoringReferenceView } from './components/ScoringReferenceView';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
@@ -18,6 +19,7 @@ const AppRouter: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <TopBar />
       <div className="flex-1">
+        {route.view === 'home' && <HomeView />}
         {route.view === 'dashboard' && <DashboardView />}
         {route.view === 'vehicles' && <VehiclesDirectoryView />}
         {route.view === 'car' && <CarDetailView carId={route.carId} />}

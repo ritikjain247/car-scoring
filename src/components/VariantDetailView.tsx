@@ -565,12 +565,12 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
                 </div>
               </div>
 
-              {/* Engine Performance & Smoothness Trace */}
+              {/* Engine Performance Trace */}
               <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
                   <div>
                     <h3 className="text-xs font-bold text-slate-900">
-                      Engine Performance &amp; Smoothness
+                      Engine Performance
                     </h3>
                     <div className="text-[11px] text-slate-500 mt-0.5">
                       Core · Wt {weights.coreWeights.enginePerformance}
@@ -615,6 +615,15 @@ export const VariantDetailView: React.FC<VariantDetailViewProps> = ({ variantId 
                       <span className="text-slate-600">CNG Mod ({enginePerformanceTrace.cngReason})</span>
                       <span className="font-mono tabular-nums font-semibold text-red-700">
                         {enginePerformanceTrace.cngModifier.toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+                  {enginePerformanceTrace.brandModifier !== 0 && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600">Brand Mod ({enginePerformanceTrace.brandReason})</span>
+                      <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                        {enginePerformanceTrace.brandModifier >= 0 ? '+' : ''}
+                        {enginePerformanceTrace.brandModifier.toFixed(2)}
                       </span>
                     </div>
                   )}

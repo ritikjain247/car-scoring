@@ -39,7 +39,7 @@ export const PLATFORM_CORE_KEYS: SubCategoryKey[] = [
 export const VALID_SEGMENTS: Segment[] = [
   'Micro SUV',
   'Sub-Compact SUV',
-  'Mid-Compact SUV',
+  'Compact/Midsize SUV',
   'EV',
   '7-Seater',
   'Sedan',
@@ -145,8 +145,8 @@ export function computeScoresFromSpecPayload(
   rubricTiers: RubricTierConfig,
   existingCoreScores: Partial<Record<SubCategoryKey, number>> = {}
 ): Record<SubCategoryKey, number | null> {
-  const rel = calcReliabilityScore(carBrand, powertrain, transmission, powerBhp, cylinders, dctClutchType);
-  const eng = calcEnginePerformanceScore(powerBhp, torqueNm, powertrain, transmission);
+  const rel = calcReliabilityScore(carBrand, powertrain, transmission, powerBhp, cylinders, dctClutchType, batteryKwh);
+  const eng = calcEnginePerformanceScore(powerBhp, torqueNm, powertrain, transmission, carBrand);
   const tx = calcTransmissionScore(powertrain, transmission, powerBhp, dctClutchType, rubricTiers);
   const fe = calcFuelEfficiency(powertrain, powerBhp, carBrand, transmission, batteryKwh);
   const info = calcInfotainmentRubric(rubrics.infotainment, rubricTiers);

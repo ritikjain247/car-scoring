@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useScoring } from '../context/ScoringContext';
+import { WeightReferenceTables } from './WeightReferenceTables';
 import {
   calcFuelEfficiency,
   CORE_META,
@@ -67,7 +68,7 @@ export const ScoringReferenceView: React.FC = () => {
             (Core_Pct * 0.70) + (MustHave_Pct * 0.20) + (FeelGood_Pct * 0.10)
           </pre>
           <div className="text-[11px] text-slate-400">
-            Recommended: 70:20:10 cross-segment · Alternative: 65:25:10 same-car comparison.
+            Recommended: 70:20:10 cross-segment · Alternative: 10:50:40 same-car comparison.
           </div>
         </div>
 
@@ -113,89 +114,8 @@ VFM Score = Total_Score - Expected`}
       </section>
 
       {/* Active Internal Weight Tables */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Core */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-900">
-              A. Core Mechanicals ({weights.pillars.core}% · {CORE_META.length} items)
-            </h3>
-            <span className="font-mono tabular-nums text-[11px] text-slate-500">
-              Sum {coreSum}
-            </span>
-          </div>
-          <table className="w-full text-xs">
-            <tbody className="divide-y divide-slate-100">
-              {CORE_META.map((m) => (
-                <tr key={m.key}>
-                  <td className="py-2 pl-4 pr-2">
-                    <span className="text-slate-800 font-medium">{m.label}</span>
-                    {m.subGroup === 'Space & Dimensions' && (
-                      <span className="text-[11px] text-slate-400 ml-1.5">· Space &amp; Dim</span>
-                    )}
-                  </td>
-                  <td className="py-2 pr-4 text-right font-mono tabular-nums font-bold text-slate-900">
-                    {weights.coreWeights[m.key]}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Must Have */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-900">
-              B. Must Have Features ({weights.pillars.mustHave}% · {MUST_HAVE_META.length} items)
-            </h3>
-            <span className="font-mono tabular-nums text-[11px] text-slate-500">
-              Sum {mustSum}
-            </span>
-          </div>
-          <table className="w-full text-xs">
-            <tbody className="divide-y divide-slate-100">
-              {MUST_HAVE_META.map((m) => (
-                <tr key={m.key}>
-                  <td className="py-1.5 pl-4 pr-2">
-                    <span className="text-slate-800 font-medium">{m.label}</span>
-                    <span className="text-[11px] text-slate-400 ml-1.5">· {m.subGroup}</span>
-                  </td>
-                  <td className="py-1.5 pr-4 text-right font-mono tabular-nums font-bold text-slate-900">
-                    {weights.mustHaveWeights[m.key]}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Feel Good */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-900">
-              C. Feel Good Features ({weights.pillars.feelGood}% · {FEEL_GOOD_META.length} items)
-            </h3>
-            <span className="font-mono tabular-nums text-[11px] text-slate-500">
-              Sum {feelSum}
-            </span>
-          </div>
-          <table className="w-full text-xs">
-            <tbody className="divide-y divide-slate-100">
-              {FEEL_GOOD_META.map((m) => (
-                <tr key={m.key}>
-                  <td className="py-1.5 pl-4 pr-2">
-                    <span className="text-slate-800 font-medium">{m.label}</span>
-                    <span className="text-[11px] text-slate-400 ml-1.5">· {m.subGroup}</span>
-                  </td>
-                  <td className="py-1.5 pr-4 text-right font-mono tabular-nums font-bold text-slate-900">
-                    {weights.feelGoodWeights[m.key]}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <section>
+        <WeightReferenceTables weights={weights} />
       </section>
 
       {/* Section A: Core Category Rubrics */}
@@ -227,25 +147,25 @@ VFM Score = Total_Score - Expected`}
               <div>
                 <div className="font-semibold text-slate-800 mb-1">Brands (Base Score)</div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-700">
-                  <div className="flex justify-between"><span>Toyota / Maruti</span><span className="font-mono font-semibold">10</span></div>
+                  <div className="flex justify-between"><span>Toyota / Suzuki</span><span className="font-mono font-semibold">10</span></div>
                   <div className="flex justify-between"><span>Honda</span><span className="font-mono font-semibold">9.5</span></div>
                   <div className="flex justify-between"><span>Hyundai / Kia</span><span className="font-mono font-semibold">9</span></div>
-                  <div className="flex justify-between"><span>Skoda / VW</span><span className="font-mono font-semibold">8</span></div>
-                  <div className="flex justify-between"><span>Renault / Nissan</span><span className="font-mono font-semibold">8</span></div>
-                  <div className="flex justify-between"><span>MG</span><span className="font-mono font-semibold">8</span></div>
-                  <div className="flex justify-between"><span>Mahindra</span><span className="font-mono font-semibold">7.25</span></div>
-                  <div className="flex justify-between"><span>Tata</span><span className="font-mono font-semibold">6.5</span></div>
+                  <div className="flex justify-between"><span>Skoda / VW</span><span className="font-mono font-semibold">7</span></div>
+                  <div className="flex justify-between"><span>Renault / Nissan</span><span className="font-mono font-semibold">7</span></div>
+                  <div className="flex justify-between"><span>MG</span><span className="font-mono font-semibold">7</span></div>
+                  <div className="flex justify-between"><span>Mahindra</span><span className="font-mono font-semibold">6</span></div>
+                  <div className="flex justify-between"><span>Tata</span><span className="font-mono font-semibold">5</span></div>
                 </div>
               </div>
               <div className="border-t border-slate-100 pt-2">
                 <div className="font-semibold text-slate-800 mb-1">Engine Modifiers</div>
                 <div className="space-y-1 text-slate-700">
-                  <div className="flex justify-between"><span>Strong-Hybrid (Toyota/Maruti/Honda)</span><span className="font-mono">0 / -0.5 others</span></div>
-                  <div className="flex justify-between"><span>4C NA / EV</span><span className="font-mono">0</span></div>
+                  <div className="flex justify-between"><span>Strong-Hybrid (Toyota/Suzuki/Honda)</span><span className="font-mono">0 / -0.5 others</span></div>
+                  <div className="flex justify-between"><span>4C NA / EV ≥ 42 kWh</span><span className="font-mono">0</span></div>
                   <div className="flex justify-between"><span>3C NA</span><span className="font-mono text-red-700">-0.25</span></div>
                   <div className="flex justify-between"><span>4C Turbo</span><span className="font-mono text-red-700">-0.5</span></div>
                   <div className="flex justify-between"><span>4C Diesel / 3C Turbo mPFI</span><span className="font-mono text-red-700">-0.75</span></div>
-                  <div className="flex justify-between"><span>3C Turbo</span><span className="font-mono text-red-700">-1</span></div>
+                  <div className="flex justify-between"><span>3C Turbo / EV &lt; 42 kWh</span><span className="font-mono text-red-700">-1</span></div>
                 </div>
               </div>
               <div className="border-t border-slate-100 pt-2">
@@ -256,23 +176,24 @@ VFM Score = Total_Score - Expected`}
                   <div className="flex justify-between"><span>CVT (Honda/Hyundai)</span><span className="font-mono text-red-700">-0.25 / -0.5 others</span></div>
                   <div className="flex justify-between"><span>AMT</span><span className="font-mono text-red-700">-0.5</span></div>
                   <div className="flex justify-between"><span>DCT wet clutch</span><span className="font-mono text-red-700">-0.75</span></div>
-                  <div className="flex justify-between"><span>DCT dry clutch</span><span className="font-mono text-red-700">-1.25</span></div>
+                  <div className="flex justify-between"><span>DCT dry clutch</span><span className="font-mono text-red-700">-1.5</span></div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 2. Engine Performance & Smoothness */}
+          {/* 2. Engine Performance */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h3 className="font-display text-sm font-bold text-slate-900">
-                2. Engine Performance &amp; Smoothness
+                2. Engine Performance
               </h3>
               <span className="font-mono tabular-nums font-bold text-slate-900 shrink-0">Wt 85</span>
             </div>
             <pre className="bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-[11px] text-slate-900 overflow-x-auto leading-relaxed">
 {`Score = (bhp * 0.028) + (Nm * 0.018)
-      + Transmission Mod + CNG Mod`}
+      + Transmission Mod + CNG Mod
+      + Brand Mod`}
             </pre>
             <div className="space-y-1.5 text-slate-700">
               <div className="font-semibold text-slate-800">Transmission Modifiers</div>
@@ -281,9 +202,15 @@ VFM Score = Total_Score - Expected`}
               <div className="flex justify-between"><span>CVT / MT</span><span className="font-mono text-emerald-700 font-semibold">+0.25</span></div>
               <div className="flex justify-between"><span>AMT</span><span className="font-mono text-red-700 font-semibold">-0.50</span></div>
             </div>
-            <div className="border-t border-slate-100 pt-2 flex justify-between text-slate-700">
-              <span className="font-semibold text-slate-800">CNG Modifier</span>
-              <span className="font-mono text-red-700 font-semibold">-0.50</span>
+            <div className="border-t border-slate-100 pt-2 space-y-1.5 text-slate-700">
+              <div className="flex justify-between">
+                <span className="font-semibold text-slate-800">CNG Modifier</span>
+                <span className="font-mono text-red-700 font-semibold">-0.50</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="font-semibold text-slate-800">Brand Modifier (Skoda / VW)</span>
+                <span className="font-mono text-emerald-700 font-semibold">+1.00</span>
+              </div>
             </div>
           </div>
 
@@ -349,7 +276,7 @@ VFM Score = Total_Score - Expected`}
                   </div>
                   <div className="flex justify-between text-slate-700">
                     <span>Minimum Floor</span>
-                    <span className="font-mono font-bold">3.00</span>
+                    <span className="font-mono font-bold">None (0.00)</span>
                   </div>
                 </div>
               </div>
@@ -367,19 +294,23 @@ VFM Score = Total_Score - Expected`}
                   </div>
                   <div className="flex justify-between">
                     <span>NA Petrol (≤ 110 bhp)</span>
+                    <span className="font-mono font-semibold">6.0</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>NA Petrol (&gt; 110 bhp)</span>
                     <span className="font-mono font-semibold">5.5</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>NA (&gt;110) or Small Turbo (≤125)</span>
-                    <span className="font-mono font-semibold">5.0</span>
+                    <span>Small Turbo (≤ 125 bhp)</span>
+                    <span className="font-mono font-semibold">4.75</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Performance Turbo (126–165 bhp)</span>
-                    <span className="font-mono font-semibold">4.5</span>
+                    <span className="font-mono font-semibold">4.0</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Large Turbo (&gt; 165 bhp)</span>
-                    <span className="font-mono font-semibold">3.5</span>
+                    <span className="font-mono font-semibold">3.0</span>
                   </div>
                 </div>
               </div>
@@ -388,20 +319,16 @@ VFM Score = Total_Score - Expected`}
                 <div className="border border-slate-200 rounded-lg p-3.5 space-y-1.5">
                   <div className="font-bold text-slate-900">Brand Modifiers</div>
                   <div className="flex justify-between text-slate-700">
-                    <span>Suzuki / Maruti / Toyota</span>
-                    <span className="font-mono text-emerald-700 font-semibold">+0.50</span>
+                    <span>Suzuki / Toyota</span>
+                    <span className="font-mono text-emerald-700 font-semibold">+1.00</span>
                   </div>
                   <div className="flex justify-between text-slate-700">
                     <span>Honda / Hyundai / Kia</span>
                     <span className="font-mono font-semibold">0.00</span>
                   </div>
-                  <div className="flex justify-between text-slate-700">
-                    <span>Skoda / VW / Renault / Nissan</span>
-                    <span className="font-mono text-red-700 font-semibold">-0.25</span>
-                  </div>
-                  <div className="flex justify-between text-slate-700">
-                    <span>Tata / Mahindra</span>
-                    <span className="font-mono text-red-700 font-semibold">-0.50</span>
+                  <div className="flex justify-between text-slate-700 gap-2">
+                    <span>Skoda / VW / Renault / Nissan / Tata / Mahindra</span>
+                    <span className="font-mono text-red-700 font-semibold shrink-0">-0.25</span>
                   </div>
                 </div>
 
@@ -417,7 +344,7 @@ VFM Score = Total_Score - Expected`}
                   </div>
                   <div className="flex justify-between text-slate-700">
                     <span>Torque Converter (TC)</span>
-                    <span className="font-mono text-red-700 font-semibold">-0.50</span>
+                    <span className="font-mono text-red-700 font-semibold">-0.25</span>
                   </div>
                 </div>
               </div>
@@ -493,7 +420,7 @@ VFM Score = Total_Score - Expected`}
                     disabled={simPowertrain === 'EV'}
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md disabled:opacity-50"
                   >
-                    <option value="Suzuki">Suzuki / Maruti</option>
+                    <option value="Suzuki">Suzuki</option>
                     <option value="Toyota">Toyota</option>
                     <option value="Hyundai">Hyundai</option>
                     <option value="Kia">Kia</option>

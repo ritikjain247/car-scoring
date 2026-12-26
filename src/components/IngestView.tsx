@@ -42,7 +42,7 @@ import {
 const SEGMENTS: Segment[] = [
   'Micro SUV',
   'Sub-Compact SUV',
-  'Mid-Compact SUV',
+  'Compact/Midsize SUV',
   'EV',
   '7-Seater',
   'Sedan',
@@ -326,8 +326,8 @@ export const IngestView: React.FC<IngestViewProps> = ({ embedded = false }) => {
     coreEstimate: Record<string, number | null>,
     existingCarId?: string
   ): Record<SubCategoryKey, number | null> => {
-    const rel = calcReliabilityScore(carBrand, powertrain, transmission, powerBhp, cylinders, dctClutchType);
-    const eng = calcEnginePerformanceScore(powerBhp, torqueNm, powertrain, transmission);
+    const rel = calcReliabilityScore(carBrand, powertrain, transmission, powerBhp, cylinders, dctClutchType, batteryKwh);
+    const eng = calcEnginePerformanceScore(powerBhp, torqueNm, powertrain, transmission, carBrand);
     const tx = calcTransmissionScore(powertrain, transmission, powerBhp, dctClutchType, rubricTiers);
     const fe = calcFuelEfficiency(powertrain, powerBhp, carBrand, transmission, batteryKwh);
     const info = calcInfotainmentRubric(rubrics.infotainment, rubricTiers);
@@ -632,8 +632,8 @@ export const IngestView: React.FC<IngestViewProps> = ({ embedded = false }) => {
           brand: d.car.brand,
           primarySegment: SEGMENTS.includes(d.car.primarySegment)
             ? d.car.primarySegment
-            : 'Mid-Compact SUV',
-          segments: [SEGMENTS.includes(d.car.primarySegment) ? d.car.primarySegment : 'Mid-Compact SUV'],
+            : 'Compact/Midsize SUV',
+          segments: [SEGMENTS.includes(d.car.primarySegment) ? d.car.primarySegment : 'Compact/Midsize SUV'],
           bodyStyle: d.car.bodyStyle || 'SUV',
           groundClearanceMm: Number(d.car.groundClearanceMm) || 180,
           bootSpaceL: Number(d.car.bootSpaceL) || 380,
@@ -719,8 +719,8 @@ export const IngestView: React.FC<IngestViewProps> = ({ embedded = false }) => {
         id: '',
         name: '',
         brand: '',
-        primarySegment: 'Mid-Compact SUV',
-        segments: ['Mid-Compact SUV'],
+        primarySegment: 'Compact/Midsize SUV',
+        segments: ['Compact/Midsize SUV'],
         bodyStyle: 'SUV',
         groundClearanceMm: 185,
         bootSpaceL: 400,
@@ -761,13 +761,15 @@ export const IngestView: React.FC<IngestViewProps> = ({ embedded = false }) => {
       draft.variant.transmission,
       draft.variant.powerBhp,
       draft.variant.cylinders,
-      draft.variant.dctClutchType
+      draft.variant.dctClutchType,
+      draft.variant.batteryKwh
     );
     const eng = calcEnginePerformanceScore(
       draft.variant.powerBhp,
       draft.variant.torqueNm,
       draft.variant.powertrain,
-      draft.variant.transmission
+      draft.variant.transmission,
+      carBrand
     );
     const tx = calcTransmissionScore(
       draft.variant.powertrain,

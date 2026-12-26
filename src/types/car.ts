@@ -2,7 +2,7 @@ export type Segment =
   | 'Hatchback'
   | 'Micro SUV'
   | 'Sub-Compact SUV'
-  | 'Mid-Compact SUV'
+  | 'Compact/Midsize SUV'
   | 'Sedan'
   | '7-Seater'
   | 'EV';
@@ -361,6 +361,8 @@ export interface EnginePerformanceTrace {
   transmissionReason: string;
   cngModifier: number;
   cngReason: string;
+  brandModifier: number;
+  brandReason: string;
   unclamped: number;
   clampedReason: string | null;
 }

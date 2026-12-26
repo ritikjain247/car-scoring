@@ -435,9 +435,10 @@ export const VerifyView: React.FC<VerifyViewProps> = ({ initialVariantId, embedd
       editingMeta.transmission,
       bhp,
       editingMeta.cylinders,
-      editingMeta.dctClutchType
+      editingMeta.dctClutchType,
+      battery
     );
-    const eng = calcEnginePerformanceScore(bhp, torque, editingMeta.powertrain, editingMeta.transmission);
+    const eng = calcEnginePerformanceScore(bhp, torque, editingMeta.powertrain, editingMeta.transmission, brand);
     const tx = calcTransmissionScore(
       editingMeta.powertrain,
       editingMeta.transmission,

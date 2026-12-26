@@ -22,17 +22,122 @@ import {
   IngestDraft,
   MustHaveKey,
   PillarWeights,
+  Powertrain,
   RubricTierConfig,
   ScoredCarSummary,
   ScoredVariant,
+  Segment,
   SubCategoryKey,
+  Transmission,
   VariantOverride,
   VfmTrendRegression,
   WeightConfig,
   WeightPreset,
 } from '../types/car';
 
+export interface DashboardFilterState {
+  viewMode: 'variants' | 'cars' | 'core' | 'matrix';
+  sourceFilter: 'all' | 'verified' | 'auto';
+  segmentFilter: 'All' | Segment;
+  matrixSegment: Segment;
+  pricePreset:
+    | 'All'
+    | 'under-8'
+    | '8-10'
+    | '10-12'
+    | '12-15'
+    | '15-20'
+    | '20-25'
+    | '25-plus'
+    | 'custom';
+  customMinPrice: string;
+  customMaxPrice: string;
+  powertrainFilters: Powertrain[];
+  transmissionFilters: Transmission[];
+  excludeDryDct: boolean;
+  exclude7Seaters: boolean;
+  excludeLowReliability: boolean;
+  minTotal: string;
+  minCore: string;
+  minMustHave: string;
+  minFeelGood: string;
+  minVfmTrend: string;
+  searchQuery: string;
+  sortKey: 'total' | 'core' | 'mustHave' | 'feelGood' | 'price' | 'vfm' | 'vfmTrend';
+  sortAsc: boolean;
+  quizBanner: string | null;
+  quizCautionNote: string | null;
+}
+
+export const DEFAULT_DASHBOARD_FILTERS: DashboardFilterState = {
+  viewMode: 'variants',
+  sourceFilter: 'verified',
+  segmentFilter: 'All',
+  matrixSegment: 'Compact/Midsize SUV',
+  pricePreset: 'All',
+  customMinPrice: '',
+  customMaxPrice: '',
+  powertrainFilters: [],
+  transmissionFilters: [],
+  excludeDryDct: false,
+  exclude7Seaters: false,
+  excludeLowReliability: false,
+  minTotal: '',
+  minCore: '',
+  minMustHave: '',
+  minFeelGood: '',
+  minVfmTrend: '',
+  searchQuery: '',
+  sortKey: 'total',
+  sortAsc: false,
+  quizBanner: null,
+  quizCautionNote: null,
+};
+
+const DASHBOARD_FILTERS_STORAGE_KEY = 'autometric_dashboard_filters_v1';
+
+function loadDashboardFilters(): DashboardFilterState {
+  try {
+    const raw = sessionStorage.getItem(DASHBOARD_FILTERS_STORAGE_KEY);
+    if (!raw) return DEFAULT_DASHBOARD_FILTERS;
+    const parsed = JSON.parse(raw) as Partial<DashboardFilterState>;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_DASHBOARD_FILTERS;
+    return {
+      ...DEFAULT_DASHBOARD_FILTERS,
+      ...parsed,
+      powertrainFilters: Array.isArray(parsed.powertrainFilters) ? parsed.powertrainFilters : [],
+      transmissionFilters: Array.isArray(parsed.transmissionFilters)
+        ? parsed.transmissionFilters
+        : [],
+    };
+  } catch {
+    return DEFAULT_DASHBOARD_FILTERS;
+  }
+}
+
+export interface PendingDashboardFilters {
+  segment?: 'All' | Segment;
+  pricePreset?:
+    | 'All'
+    | 'under-8'
+    | '8-10'
+    | '10-12'
+    | '12-15'
+    | '15-20'
+    | '20-25'
+    | '25-plus';
+  transmissions?: Transmission[];
+  powertrains?: Powertrain[];
+  excludeDryDct?: boolean;
+  exclude7Seaters?: boolean;
+  excludeLowReliability?: boolean;
+  cautionNote?: string;
+  focusWeights?: boolean;
+  summaryLabel?: string;
+}
+
 export type AppRoute =
+  | { view: 'home' }
   | { view: 'dashboard' }
   | { view: 'vehicles' }
   | { view: 'car'; carId: string }
@@ -62,6 +167,17 @@ interface ScoringContextValue {
   setCoreSubWeight: (key: CoreKey, value: number) => void;
   setMustHaveSubWeight: (key: MustHaveKey, value: number) => void;
   setFeelGoodSubWeight: (key: FeelGoodKey, value: number) => void;
+  resetPillarSectionWeights: (section: 'core' | 'mustHave' | 'feelGood') => void;
+  applyCustomWeights: (
+    nextWeights: WeightConfig,
+    options?: { presetId?: string | null; label?: string }
+  ) => void;
+  onboardingSeen: boolean;
+  markOnboardingSeen: () => void;
+  pendingDashboardFilters: PendingDashboardFilters | null;
+  setPendingDashboardFilters: (filters: PendingDashboardFilters | null) => void;
+  dashboardFilters: DashboardFilterState;
+  setDashboardFilters: React.Dispatch<React.SetStateAction<DashboardFilterState>>;
   applyPreset: (presetId: string) => void;
   saveCustomPreset: (name: string) => void;
   deleteCustomPreset: (presetId: string) => void;
@@ -142,17 +258,30 @@ const DELETED_VARIANTS_STORAGE_KEY = 'autometric_deleted_variants_v1';
 const CAR_OVERRIDES_STORAGE_KEY = 'autometric_car_overrides_v1';
 const VARIANT_META_OVERRIDES_STORAGE_KEY = 'autometric_variant_meta_overrides_v1';
 const VERIFIED_ONLY_STORAGE_KEY = 'autometric_verified_only_v1';
+const ONBOARDING_SEEN_STORAGE_KEY = 'autometric_onboarding_seen_v1';
 
 export const MAX_COMPARE_SLOTS = 5;
 
 const ScoringContext = createContext<ScoringContextValue | null>(null);
 
-function parseHashRoute(): AppRoute {
+function loadOnboardingSeen(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_SEEN_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function parseHashRoute(onboardingSeen?: boolean): AppRoute {
   const rawHash = window.location.hash.replace(/^#/, '');
-  if (!rawHash || rawHash === '/' || rawHash === '/dashboard') return { view: 'dashboard' };
+  if (!rawHash || rawHash === '/') {
+    return onboardingSeen ? { view: 'dashboard' } : { view: 'home' };
+  }
   const [pathPart, queryPart] = rawHash.split('?');
   const params = new URLSearchParams(queryPart ?? '');
 
+  if (pathPart === '/home') return { view: 'home' };
+  if (pathPart === '/dashboard') return { view: 'dashboard' };
   if (pathPart === '/vehicles') return { view: 'vehicles' };
   if (pathPart === '/reference') return { view: 'reference' };
   if (pathPart === '/ingest') return { view: 'ingest' };
@@ -185,6 +314,8 @@ function parseHashRoute(): AppRoute {
 
 function routeToHash(route: AppRoute): string {
   switch (route.view) {
+    case 'home':
+      return '#/home';
     case 'dashboard':
       return '#/dashboard';
     case 'vehicles':
@@ -265,7 +396,22 @@ function slugifyId(input: string): string {
 }
 
 export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
+  const [onboardingSeen, setOnboardingSeen] = useState<boolean>(() => loadOnboardingSeen());
+  const [pendingDashboardFilters, setPendingDashboardFilters] =
+    useState<PendingDashboardFilters | null>(null);
+  const [dashboardFilters, setDashboardFilters] = useState<DashboardFilterState>(() =>
+    loadDashboardFilters()
+  );
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DASHBOARD_FILTERS_STORAGE_KEY, JSON.stringify(dashboardFilters));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [dashboardFilters]);
+
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(loadOnboardingSeen()));
   const [weights, setWeights] = useState<WeightConfig>(() => loadInitialWeights());
   const [rubricTiers, setRubricTiers] = useState<RubricTierConfig>(() => loadInitialRubricTiers());
   const [customPresets, setCustomPresets] = useState<WeightPreset[]>(() => loadCustomPresets());
@@ -319,7 +465,7 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
 
   const [compareIds, setCompareIdsState] = useState<string[]>(() => {
-    const initial = parseHashRoute();
+    const initial = parseHashRoute(true);
     if (initial.view === 'compare' && initial.ids && initial.ids.length > 0) {
       return initial.ids;
     }
@@ -518,29 +664,75 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [autoBalance]
   );
 
+  const markOnboardingSeen = useCallback(() => {
+    setOnboardingSeen(true);
+    try {
+      localStorage.setItem(ONBOARDING_SEEN_STORAGE_KEY, 'true');
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const setCoreSubWeight = useCallback((key: CoreKey, value: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(value)));
     setActivePresetId(null);
     setWeights((prev) => ({
       ...prev,
-      coreWeights: { ...prev.coreWeights, [key]: value },
+      coreWeights: { ...prev.coreWeights, [key]: clamped },
     }));
   }, []);
 
   const setMustHaveSubWeight = useCallback((key: MustHaveKey, value: number) => {
+    const clamped = Math.max(0, Math.min(50, Math.round(value)));
     setActivePresetId(null);
     setWeights((prev) => ({
       ...prev,
-      mustHaveWeights: { ...prev.mustHaveWeights, [key]: value },
+      mustHaveWeights: { ...prev.mustHaveWeights, [key]: clamped },
     }));
   }, []);
 
   const setFeelGoodSubWeight = useCallback((key: FeelGoodKey, value: number) => {
+    const clamped = Math.max(0, Math.min(50, Math.round(value)));
     setActivePresetId(null);
     setWeights((prev) => ({
       ...prev,
-      feelGoodWeights: { ...prev.feelGoodWeights, [key]: value },
+      feelGoodWeights: { ...prev.feelGoodWeights, [key]: clamped },
     }));
   }, []);
+
+  const resetPillarSectionWeights = useCallback(
+    (section: 'core' | 'mustHave' | 'feelGood') => {
+      const defaults = createDefaultWeights();
+      setActivePresetId(null);
+      setWeights((prev) => {
+        if (section === 'core') {
+          return { ...prev, coreWeights: defaults.coreWeights };
+        }
+        if (section === 'mustHave') {
+          return { ...prev, mustHaveWeights: defaults.mustHaveWeights };
+        }
+        return { ...prev, feelGoodWeights: defaults.feelGoodWeights };
+      });
+      const labels = {
+        core: 'Core Mechanicals',
+        mustHave: 'Must Have Features',
+        feelGood: 'Feel Good Features',
+      };
+      showToast(`Reset ${labels[section]} weights to default`, 'neutral');
+    },
+    [showToast]
+  );
+
+  const applyCustomWeights = useCallback(
+    (nextWeights: WeightConfig, options?: { presetId?: string | null; label?: string }) => {
+      setWeights(JSON.parse(JSON.stringify(nextWeights)) as WeightConfig);
+      setActivePresetId(options?.presetId ?? null);
+      if (options?.label) {
+        showToast(`Applied ${options.label}`, 'success');
+      }
+    },
+    [showToast]
+  );
 
   const applyPreset = useCallback(
     (presetId: string) => {
@@ -665,14 +857,26 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     ingestedModels.forEach((c) => map.set(c.id, c));
     return Array.from(map.values()).map((c) => {
       const ov = carOverrides[c.id];
-      if (!ov) return c;
-      return {
-        ...c,
-        ...ov,
-        id: c.id,
-        coreBase: ov.coreBase ? { ...c.coreBase, ...ov.coreBase } : c.coreBase,
-        dimensionsMm: ov.dimensionsMm ? { ...ov.dimensionsMm } : c.dimensionsMm,
-      };
+      const merged = !ov
+        ? c
+        : {
+            ...c,
+            ...ov,
+            id: c.id,
+            coreBase: ov.coreBase ? { ...c.coreBase, ...ov.coreBase } : c.coreBase,
+            dimensionsMm: ov.dimensionsMm ? { ...ov.dimensionsMm } : c.dimensionsMm,
+          };
+      const lowerBrand = merged.brand.trim().toLowerCase();
+      const brand =
+        lowerBrand === 'maruti' || lowerBrand === 'maruti suzuki' ? 'Suzuki' : merged.brand;
+      const fixSeg = (s: string) =>
+        s === 'Mid-Compact SUV' ? ('Compact/Midsize SUV' as CarModel['primarySegment']) : (s as CarModel['primarySegment']);
+      const primarySegment = fixSeg(merged.primarySegment);
+      const segments = merged.segments.map(fixSeg);
+      if (brand !== merged.brand || primarySegment !== merged.primarySegment || segments.some((s, i) => s !== merged.segments[i])) {
+        return { ...merged, brand, primarySegment, segments };
+      }
+      return merged;
     });
   }, [ingestedModels, carOverrides]);
 
@@ -1166,6 +1370,14 @@ export const ScoringProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCoreSubWeight,
     setMustHaveSubWeight,
     setFeelGoodSubWeight,
+    resetPillarSectionWeights,
+    applyCustomWeights,
+    onboardingSeen,
+    markOnboardingSeen,
+    pendingDashboardFilters,
+    setPendingDashboardFilters,
+    dashboardFilters,
+    setDashboardFilters,
     applyPreset,
     saveCustomPreset,
     deleteCustomPreset,

@@ -17,7 +17,7 @@ type MatrixSort = 'sheet' | 'name' | 'minPrice' | 'topScore';
 const MATRIX_SEGMENTS: Segment[] = [
   'Micro SUV',
   'Sub-Compact SUV',
-  'Mid-Compact SUV',
+  'Compact/Midsize SUV',
   'EV',
   '7-Seater',
   'Sedan',

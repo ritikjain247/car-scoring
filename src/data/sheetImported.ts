@@ -1814,9 +1814,9 @@ export const NEW_VERIFIED_CAR_MODELS: CarModel[] = [
     "id": "kushaq",
     "name": "Kushaq",
     "brand": "Skoda",
-    "primarySegment": "Mid-Compact SUV",
+    "primarySegment": "Compact/Midsize SUV",
     "segments": [
-      "Mid-Compact SUV"
+      "Compact/Midsize SUV"
     ],
     "bodyStyle": "Mid-Size SUV",
     "groundClearanceMm": 188,
@@ -1848,9 +1848,9 @@ export const NEW_VERIFIED_CAR_MODELS: CarModel[] = [
     "id": "harrier",
     "name": "Harrier",
     "brand": "Tata",
-    "primarySegment": "Mid-Compact SUV",
+    "primarySegment": "Compact/Midsize SUV",
     "segments": [
-      "Mid-Compact SUV"
+      "Compact/Midsize SUV"
     ],
     "bodyStyle": "Large 5-Seater SUV",
     "groundClearanceMm": 205,

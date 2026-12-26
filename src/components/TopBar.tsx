@@ -18,6 +18,7 @@ export const TopBar: React.FC = () => {
   const [presetName, setPresetName] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const isHome = route.view === 'home';
   const isDashboard = route.view === 'dashboard';
   const isVehicles = route.view === 'vehicles' || route.view === 'car' || route.view === 'variant';
   const isCompare = route.view === 'compare';
@@ -38,6 +39,11 @@ export const TopBar: React.FC = () => {
     badge?: string;
     onClick: () => void;
   }[] = [
+    {
+      label: 'Home',
+      active: isHome,
+      onClick: () => navigate({ view: 'home' }),
+    },
     {
       label: 'Dashboard',
       active: isDashboard,

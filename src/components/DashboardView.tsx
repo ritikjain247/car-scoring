@@ -7,9 +7,13 @@ import {
   Check,
   ChevronRight,
   GitCompare,
+  Grid3x3,
+  LayoutGrid,
+  List,
   ListFilter,
   Search,
   SlidersHorizontal,
+  Table2,
   X,
 } from 'lucide-react';
 import { useScoring } from '../context/ScoringContext';
@@ -21,7 +25,10 @@ import {
   Transmission,
 } from '../types/car';
 import { matchesSearchQuery } from '../engine/search';
+import { isDryClutchDct } from '../engine/quizWeights';
 import { WeightSidebar } from './WeightSidebar';
+import { CoreScoresMatrix } from './CoreScoresMatrix';
+import { PriceBracketMatrix } from './PriceBracketMatrix';
 
 type PricePresetId =
   | 'All'
@@ -93,24 +100,22 @@ function formatPriceFilterLabel(
   return `₹${found.label}`;
 }
 
-type ViewMode = 'variants' | 'cars';
+type ViewMode = 'variants' | 'cars' | 'core' | 'matrix';
 type SourceFilter = 'all' | 'verified' | 'auto';
-type TransmissionFilter = 'All' | 'auto-ev' | 'manual' | Transmission;
 type SortKey = 'total' | 'core' | 'mustHave' | 'feelGood' | 'price' | 'vfm' | 'vfmTrend';
 
 const SEGMENTS: ('All' | Segment)[] = [
   'All',
   'Micro SUV',
   'Sub-Compact SUV',
-  'Mid-Compact SUV',
+  'Compact/Midsize SUV',
   'EV',
   '7-Seater',
   'Sedan',
   'Hatchback',
 ];
 
-const POWERTRAINS: ('All' | Powertrain)[] = [
-  'All',
+const POWERTRAIN_OPTIONS: Powertrain[] = [
   'NA Petrol',
   'Turbo Petrol',
   'Diesel',
@@ -130,17 +135,17 @@ const SPECIFIC_TRANSMISSIONS: Transmission[] = [
   'MT',
 ];
 
-function matchesTransmissionFilter(tx: Transmission, filter: TransmissionFilter): boolean {
-  if (filter === 'All') return true;
-  if (filter === 'auto-ev') return tx !== 'MT' && tx !== 'iMT';
-  if (filter === 'manual') return tx === 'MT' || tx === 'iMT';
-  return tx === filter;
+// Auto excludes EV and Hybrid (e-CVT), which have dedicated options.
+const AUTO_TRANSMISSIONS: Transmission[] = ['TC', 'CVT', 'DCT', 'AMT'];
+const MANUAL_TRANSMISSIONS: Transmission[] = ['MT', 'iMT'];
+
+function transmissionDisplayLabel(tx: Transmission): string {
+  return tx === 'e-CVT' ? 'Hybrid' : tx;
 }
 
-function transmissionFilterLabel(filter: TransmissionFilter): string {
-  if (filter === 'auto-ev') return 'Auto / EV';
-  if (filter === 'manual') return 'Manual / iMT';
-  return filter;
+function matchesTransmissionSet(selected: Transmission[], target: Transmission[]): boolean {
+  if (selected.length !== target.length) return false;
+  return target.every((tx) => selected.includes(tx));
 }
 
 function parseMinFilter(value: string): number | null {
@@ -184,10 +189,81 @@ export const DashboardView: React.FC = () => {
     toggleCompare,
     verifiedOnly,
     setVerifiedOnly,
+    pendingDashboardFilters,
+    setPendingDashboardFilters,
+    dashboardFilters,
+    setDashboardFilters,
   } = useScoring();
 
-  const [viewMode, setViewMode] = useState<ViewMode>('variants');
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('verified');
+  const {
+    viewMode,
+    sourceFilter,
+    segmentFilter,
+    matrixSegment,
+    pricePreset,
+    customMinPrice,
+    customMaxPrice,
+    powertrainFilters,
+    transmissionFilters,
+    excludeDryDct,
+    exclude7Seaters,
+    excludeLowReliability,
+    minTotal,
+    minCore,
+    minMustHave,
+    minFeelGood,
+    minVfmTrend,
+    searchQuery,
+    sortKey,
+    sortAsc,
+    quizBanner,
+    quizCautionNote,
+  } = dashboardFilters;
+
+  const setViewMode = (val: ViewMode) => setDashboardFilters((p) => ({ ...p, viewMode: val }));
+  const setSourceFilter = (val: SourceFilter) =>
+    setDashboardFilters((p) => ({ ...p, sourceFilter: val }));
+  const setSegmentFilter = (val: 'All' | Segment) =>
+    setDashboardFilters((p) => ({ ...p, segmentFilter: val }));
+  const setMatrixSegment = (val: Segment) =>
+    setDashboardFilters((p) => ({ ...p, matrixSegment: val }));
+  const setPricePreset = (val: PricePresetId) =>
+    setDashboardFilters((p) => ({ ...p, pricePreset: val }));
+  const setCustomMinPrice = (val: string) =>
+    setDashboardFilters((p) => ({ ...p, customMinPrice: val }));
+  const setCustomMaxPrice = (val: string) =>
+    setDashboardFilters((p) => ({ ...p, customMaxPrice: val }));
+  const setPowertrainFilters = (val: Powertrain[] | ((prev: Powertrain[]) => Powertrain[])) =>
+    setDashboardFilters((p) => ({
+      ...p,
+      powertrainFilters: typeof val === 'function' ? val(p.powertrainFilters) : val,
+    }));
+  const setTransmissionFilters = (
+    val: Transmission[] | ((prev: Transmission[]) => Transmission[])
+  ) =>
+    setDashboardFilters((p) => ({
+      ...p,
+      transmissionFilters: typeof val === 'function' ? val(p.transmissionFilters) : val,
+    }));
+  const setExcludeDryDct = (val: boolean) =>
+    setDashboardFilters((p) => ({ ...p, excludeDryDct: val }));
+  const setExclude7Seaters = (val: boolean) =>
+    setDashboardFilters((p) => ({ ...p, exclude7Seaters: val }));
+  const setExcludeLowReliability = (val: boolean) =>
+    setDashboardFilters((p) => ({ ...p, excludeLowReliability: val }));
+  const setMinTotal = (val: string) => setDashboardFilters((p) => ({ ...p, minTotal: val }));
+  const setMinCore = (val: string) => setDashboardFilters((p) => ({ ...p, minCore: val }));
+  const setMinMustHave = (val: string) => setDashboardFilters((p) => ({ ...p, minMustHave: val }));
+  const setMinFeelGood = (val: string) => setDashboardFilters((p) => ({ ...p, minFeelGood: val }));
+  const setMinVfmTrend = (val: string) => setDashboardFilters((p) => ({ ...p, minVfmTrend: val }));
+  const setSearchQuery = (val: string) => setDashboardFilters((p) => ({ ...p, searchQuery: val }));
+  const setSortKey = (val: SortKey) => setDashboardFilters((p) => ({ ...p, sortKey: val }));
+  const setSortAsc = (val: boolean) => setDashboardFilters((p) => ({ ...p, sortAsc: val }));
+  const setQuizBanner = (val: string | null) =>
+    setDashboardFilters((p) => ({ ...p, quizBanner: val }));
+  const setQuizCautionNote = (val: string | null) =>
+    setDashboardFilters((p) => ({ ...p, quizCautionNote: val }));
+
   const effectiveSourceFilter: SourceFilter = verifiedOnly ? 'verified' : sourceFilter;
   const handleLocalSourceChange = (next: SourceFilter) => {
     setSourceFilter(next);
@@ -195,23 +271,55 @@ export const DashboardView: React.FC = () => {
       setVerifiedOnly(false);
     }
   };
-  const [segmentFilter, setSegmentFilter] = useState<'All' | Segment>('All');
-  const [pricePreset, setPricePreset] = useState<PricePresetId>('All');
-  const [customMinPrice, setCustomMinPrice] = useState<string>('');
-  const [customMaxPrice, setCustomMaxPrice] = useState<string>('');
-  const [powertrainFilter, setPowertrainFilter] = useState<'All' | Powertrain>('All');
-  const [transmissionFilter, setTransmissionFilter] = useState<TransmissionFilter>('All');
-  const [minTotal, setMinTotal] = useState<string>('');
-  const [minCore, setMinCore] = useState<string>('');
-  const [minMustHave, setMinMustHave] = useState<string>('');
-  const [minFeelGood, setMinFeelGood] = useState<string>('');
-  const [minVfmTrend, setMinVfmTrend] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortKey, setSortKey] = useState<SortKey>('total');
-  const [sortAsc, setSortAsc] = useState<boolean>(false);
+
   const [mobileWeightsOpen, setMobileWeightsOpen] = useState<boolean>(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
+  const [weightsHighlight, setWeightsHighlight] = useState<boolean>(false);
   const filtersRef = useRef<HTMLDivElement>(null);
+  const desktopSidebarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pendingDashboardFilters) return;
+    setDashboardFilters((prev) => ({
+      ...prev,
+      segmentFilter:
+        pendingDashboardFilters.segment !== undefined
+          ? pendingDashboardFilters.segment
+          : prev.segmentFilter,
+      pricePreset:
+        pendingDashboardFilters.pricePreset !== undefined
+          ? pendingDashboardFilters.pricePreset
+          : prev.pricePreset,
+      customMinPrice:
+        pendingDashboardFilters.pricePreset !== undefined ? '' : prev.customMinPrice,
+      customMaxPrice:
+        pendingDashboardFilters.pricePreset !== undefined ? '' : prev.customMaxPrice,
+      powertrainFilters:
+        pendingDashboardFilters.powertrains !== undefined
+          ? pendingDashboardFilters.powertrains
+          : prev.powertrainFilters,
+      transmissionFilters:
+        pendingDashboardFilters.transmissions !== undefined
+          ? pendingDashboardFilters.transmissions
+          : prev.transmissionFilters,
+      excludeDryDct: Boolean(pendingDashboardFilters.excludeDryDct),
+      exclude7Seaters: Boolean(pendingDashboardFilters.exclude7Seaters),
+      excludeLowReliability: Boolean(pendingDashboardFilters.excludeLowReliability),
+      sourceFilter: !verifiedOnly ? 'all' : prev.sourceFilter,
+      quizBanner: pendingDashboardFilters.summaryLabel ?? prev.quizBanner,
+      quizCautionNote: pendingDashboardFilters.cautionNote ?? null,
+    }));
+    if (pendingDashboardFilters.focusWeights) {
+      setWeightsHighlight(true);
+      if (window.innerWidth < 1024) {
+        setMobileWeightsOpen(true);
+      } else {
+        desktopSidebarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      window.setTimeout(() => setWeightsHighlight(false), 2600);
+    }
+    setPendingDashboardFilters(null);
+  }, [pendingDashboardFilters, setPendingDashboardFilters, setDashboardFilters, verifiedOnly]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -267,8 +375,22 @@ export const DashboardView: React.FC = () => {
       if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
         return false;
       }
-      if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
-      if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) return false;
+      if (powertrainFilters.length > 0 && !powertrainFilters.includes(sv.variant.powertrain)) {
+        return false;
+      }
+      if (transmissionFilters.length > 0 && !transmissionFilters.includes(sv.variant.transmission)) {
+        return false;
+      }
+      if (excludeDryDct && isDryClutchDct(sv.variant)) {
+        return false;
+      }
+      if (exclude7Seaters && segmentFilter !== '7-Seater' && sv.car.segments.includes('7-Seater')) {
+        return false;
+      }
+      if (excludeLowReliability) {
+        const rel = sv.details.find((d) => d.key === 'reliability')?.rawScoreOutOf10 ?? 0;
+        if (rel < 7) return false;
+      }
       const totalThreshold = parseMinFilter(minTotal);
       if (totalThreshold !== null && sv.totalScore < totalThreshold) return false;
       const coreThreshold = parseMinFilter(minCore);
@@ -326,8 +448,11 @@ export const DashboardView: React.FC = () => {
     pricePreset,
     customMinPrice,
     customMaxPrice,
-    powertrainFilter,
-    transmissionFilter,
+    powertrainFilters,
+    transmissionFilters,
+    excludeDryDct,
+    exclude7Seaters,
+    excludeLowReliability,
     minTotal,
     minCore,
     minMustHave,
@@ -337,6 +462,101 @@ export const DashboardView: React.FC = () => {
     sortKey,
     sortAsc,
   ]);
+
+  // Matrix view applies all active filters except segment, so PriceBracketMatrix's
+  // own segment tabs can switch freely across all 7 segments.
+  const matrixVariants = useMemo(() => {
+    return scoredVariants.filter((sv) => {
+      if (effectiveSourceFilter === 'verified' && !sv.isVerified) return false;
+      if (effectiveSourceFilter === 'auto' && sv.isVerified) return false;
+      if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
+        return false;
+      }
+      if (powertrainFilters.length > 0 && !powertrainFilters.includes(sv.variant.powertrain)) {
+        return false;
+      }
+      if (transmissionFilters.length > 0 && !transmissionFilters.includes(sv.variant.transmission)) {
+        return false;
+      }
+      if (excludeDryDct && isDryClutchDct(sv.variant)) {
+        return false;
+      }
+      if (exclude7Seaters && sv.car.segments.includes('7-Seater')) {
+        return false;
+      }
+      if (excludeLowReliability) {
+        const rel = sv.details.find((d) => d.key === 'reliability')?.rawScoreOutOf10 ?? 0;
+        if (rel < 7) return false;
+      }
+      const totalThreshold = parseMinFilter(minTotal);
+      if (totalThreshold !== null && sv.totalScore < totalThreshold) return false;
+      const coreThreshold = parseMinFilter(minCore);
+      if (coreThreshold !== null && sv.corePct < coreThreshold) return false;
+      const mustThreshold = parseMinFilter(minMustHave);
+      if (mustThreshold !== null && sv.mustHavePct < mustThreshold) return false;
+      const feelThreshold = parseMinFilter(minFeelGood);
+      if (feelThreshold !== null && sv.feelGoodPct < feelThreshold) return false;
+      const trendThreshold = parseMinFilter(minVfmTrend);
+      if (trendThreshold !== null && sv.vfmTrendScore < trendThreshold) return false;
+      return matchesSearchQuery(
+        searchQuery,
+        sv.car.brand,
+        sv.car.name,
+        sv.variant.coreProfileName,
+        sv.variant.fullName,
+        sv.variant.variantName,
+        sv.variant.powertrain,
+        sv.variant.transmission,
+        sv.car.primarySegment,
+        ...sv.car.segments
+      );
+    });
+  }, [
+    scoredVariants,
+    effectiveSourceFilter,
+    pricePreset,
+    customMinPrice,
+    customMaxPrice,
+    powertrainFilters,
+    transmissionFilters,
+    excludeDryDct,
+    exclude7Seaters,
+    excludeLowReliability,
+    minTotal,
+    minCore,
+    minMustHave,
+    minFeelGood,
+    minVfmTrend,
+    searchQuery,
+  ]);
+
+  const coreProfileCount = useMemo(() => {
+    const keys = new Set<string>();
+    for (const sv of filteredVariants) {
+      const profileKey =
+        sv.variant.coreProfileName ||
+        `${sv.car.id}::${sv.variant.powertrain}::${sv.variant.transmission}::${Math.round(sv.variant.batteryKwh ?? 0)}`;
+      keys.add(`${sv.car.id}::${profileKey}`);
+    }
+    return keys.size;
+  }, [filteredVariants]);
+
+  const matrixModelCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const sv of matrixVariants) {
+      if (sv.car.segments.includes(matrixSegment)) {
+        ids.add(sv.car.id);
+      }
+    }
+    return ids.size;
+  }, [matrixVariants, matrixSegment]);
+
+  const handleSelectViewMode = (next: ViewMode) => {
+    if (next === 'matrix' && segmentFilter !== 'All') {
+      setMatrixSegment(segmentFilter);
+    }
+    setViewMode(next);
+  };
 
   const filteredCars = useMemo(() => {
     const list = carSummaries
@@ -348,9 +568,21 @@ export const DashboardView: React.FC = () => {
           if (!matchesPriceFilter(sv.variant.onRoadPriceLakhs, pricePreset, customMinPrice, customMaxPrice)) {
             return false;
           }
-          if (powertrainFilter !== 'All' && sv.variant.powertrain !== powertrainFilter) return false;
-          if (!matchesTransmissionFilter(sv.variant.transmission, transmissionFilter)) {
+          if (powertrainFilters.length > 0 && !powertrainFilters.includes(sv.variant.powertrain)) {
             return false;
+          }
+          if (transmissionFilters.length > 0 && !transmissionFilters.includes(sv.variant.transmission)) {
+            return false;
+          }
+          if (excludeDryDct && isDryClutchDct(sv.variant)) {
+            return false;
+          }
+          if (exclude7Seaters && segmentFilter !== '7-Seater' && sv.car.segments.includes('7-Seater')) {
+            return false;
+          }
+          if (excludeLowReliability) {
+            const rel = sv.details.find((d) => d.key === 'reliability')?.rawScoreOutOf10 ?? 0;
+            if (rel < 7) return false;
           }
           const totalThreshold = parseMinFilter(minTotal);
           if (totalThreshold !== null && sv.totalScore < totalThreshold) return false;
@@ -427,8 +659,11 @@ export const DashboardView: React.FC = () => {
     pricePreset,
     customMinPrice,
     customMaxPrice,
-    powertrainFilter,
-    transmissionFilter,
+    powertrainFilters,
+    transmissionFilters,
+    excludeDryDct,
+    exclude7Seaters,
+    excludeLowReliability,
     minTotal,
     minCore,
     minMustHave,
@@ -516,8 +751,11 @@ export const DashboardView: React.FC = () => {
 
   const popupFilterCount =
     (hasPriceFilter ? 1 : 0) +
-    (powertrainFilter !== 'All' ? 1 : 0) +
-    (transmissionFilter !== 'All' ? 1 : 0) +
+    (powertrainFilters.length > 0 ? 1 : 0) +
+    (transmissionFilters.length > 0 ? 1 : 0) +
+    (excludeDryDct ? 1 : 0) +
+    (exclude7Seaters && segmentFilter !== '7-Seater' ? 1 : 0) +
+    (excludeLowReliability ? 1 : 0) +
     (minTotalVal !== null ? 1 : 0) +
     (minCoreVal !== null ? 1 : 0) +
     (minMustHaveVal !== null ? 1 : 0) +
@@ -530,12 +768,27 @@ export const DashboardView: React.FC = () => {
     popupFilterCount > 0 ||
     searchQuery.trim() !== '';
 
+  const togglePowertrain = (pt: Powertrain) => {
+    setPowertrainFilters((prev) =>
+      prev.includes(pt) ? prev.filter((item) => item !== pt) : [...prev, pt]
+    );
+  };
+
+  const toggleTransmission = (tx: Transmission) => {
+    setTransmissionFilters((prev) =>
+      prev.includes(tx) ? prev.filter((item) => item !== tx) : [...prev, tx]
+    );
+  };
+
   const clearPopupFilters = () => {
     setPricePreset('All');
     setCustomMinPrice('');
     setCustomMaxPrice('');
-    setPowertrainFilter('All');
-    setTransmissionFilter('All');
+    setPowertrainFilters([]);
+    setTransmissionFilters([]);
+    setExcludeDryDct(false);
+    setExclude7Seaters(false);
+    setExcludeLowReliability(false);
     setMinTotal('');
     setMinCore('');
     setMinMustHave('');
@@ -563,8 +816,8 @@ export const DashboardView: React.FC = () => {
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
       <div className="flex flex-col lg:flex-row items-start gap-6">
         {/* Desktop Left Sidebar */}
-        <div className="hidden lg:block">
-          <WeightSidebar />
+        <div ref={desktopSidebarRef} className="hidden lg:block">
+          <WeightSidebar highlight={weightsHighlight} collapseQuickProfiles={Boolean(quizBanner)} />
         </div>
 
         {/* Mobile Weights Slide-Over Drawer */}
@@ -585,13 +838,46 @@ export const DashboardView: React.FC = () => {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <WeightSidebar />
+              <WeightSidebar highlight={weightsHighlight} collapseQuickProfiles={Boolean(quizBanner)} />
             </div>
           </div>
         )}
 
         {/* Main Ranking Section */}
         <main className="flex-1 min-w-0 w-full space-y-5">
+          {quizBanner && (
+            <div className="flex flex-wrap items-start justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs text-emerald-950">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold">Matched profile:</span>
+                  <span>{quizBanner}</span>
+                </div>
+                {quizCautionNote && (
+                  <div className="text-[11px] text-amber-800">{quizCautionNote}</div>
+                )}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate({ view: 'home' })}
+                  className="font-semibold text-emerald-800 hover:text-emerald-950 underline underline-offset-2 cursor-pointer"
+                >
+                  Retake Quiz
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuizBanner(null);
+                    setQuizCautionNote(null);
+                  }}
+                  aria-label="Dismiss matched profile banner"
+                  className="p-0.5 text-emerald-700 hover:text-emerald-950 rounded cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           {/* Dark Accent Summary Strip */}
           <section className="bg-slate-900 text-white rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
             <div className="space-y-1">
@@ -681,36 +967,94 @@ export const DashboardView: React.FC = () => {
             </div>
           </section>
 
+          {/* Comparison View Switcher (4 Lenses) */}
+          <nav
+            role="tablist"
+            aria-label="Dashboard comparison views"
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden"
+          >
+            {(
+              [
+                {
+                  id: 'variants' as ViewMode,
+                  label: 'All Variants',
+                  meta: `${filteredVariants.length} ${filteredVariants.length === 1 ? 'trim' : 'trims'}`,
+                  description: 'Rank individual trims by score & value',
+                  Icon: List,
+                },
+                {
+                  id: 'cars' as ViewMode,
+                  label: 'Car Models',
+                  meta: `${filteredCars.length} ${filteredCars.length === 1 ? 'model' : 'models'}`,
+                  description: 'One row per car with top trim & price range',
+                  Icon: LayoutGrid,
+                },
+                {
+                  id: 'core' as ViewMode,
+                  label: 'Core Scores',
+                  meta: `${coreProfileCount} ${coreProfileCount === 1 ? 'profile' : 'profiles'}`,
+                  description: 'Specs, dimensions & mechanicals matrix',
+                  Icon: Table2,
+                },
+                {
+                  id: 'matrix' as ViewMode,
+                  label: 'Price Matrix',
+                  meta: `${matrixModelCount} in ${matrixSegment}`,
+                  description: 'Trims mapped across ₹L budget tiers',
+                  Icon: Grid3x3,
+                },
+              ]
+            ).map(({ id, label, meta, description, Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelectViewMode(id)}
+                  className={`relative text-left px-4 py-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-900 ${
+                    active
+                      ? 'bg-slate-50 text-slate-900'
+                      : 'bg-white text-slate-600 hover:bg-slate-50/70 hover:text-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${active ? 'text-slate-900' : 'text-slate-400'}`}
+                        aria-hidden="true"
+                      />
+                      {label}
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums text-[11px] whitespace-nowrap shrink-0 truncate max-w-[130px] ${
+                        active ? 'text-slate-700 font-medium' : 'text-slate-400'
+                      }`}
+                    >
+                      {meta}
+                    </span>
+                  </div>
+                  <p className={`text-xs mt-1 leading-snug ${active ? 'text-slate-600' : 'text-slate-500'}`}>
+                    {description}
+                  </p>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-900"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
           {/* Controls & Filters Toolbar */}
           <section className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
-            {/* Primary Row: Toggles + Search + Filters Popover */}
+            {/* Primary Row: Source Toggle + Search + Filters Popover */}
             <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
-              {/* Left: View Mode + Source Toggle + Mobile Weights */}
+              {/* Left: Source Toggle + Mobile Weights */}
               <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-                <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('variants')}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      viewMode === 'variants'
-                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All Variants
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('cars')}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      viewMode === 'cars'
-                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Car Models
-                  </button>
-                </div>
 
                 <div
                   className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0"
@@ -783,7 +1127,13 @@ export const DashboardView: React.FC = () => {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search car, brand, variant..."
+                    placeholder={
+                      viewMode === 'core'
+                        ? 'Search car, profile, engine...'
+                        : viewMode === 'matrix'
+                          ? 'Filter matrix by brand, model, trim...'
+                          : 'Search car, brand, variant...'
+                    }
                     className="w-full pl-8 pr-7 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
                   />
                   {searchQuery && (
@@ -990,74 +1340,128 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Powertrain */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="filter-powertrain"
-                          className="block text-[11px] font-semibold text-slate-700"
-                        >
-                          Powertrain
-                        </label>
-                        <select
-                          id="filter-powertrain"
-                          value={powertrainFilter}
-                          onChange={(e) =>
-                            setPowertrainFilter(e.target.value as 'All' | Powertrain)
-                          }
-                          className="w-full px-2.5 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-slate-900 cursor-pointer"
-                        >
-                          {POWERTRAINS.map((pt) => (
-                            <option key={pt} value={pt}>
-                              {pt === 'All' ? 'All Powertrains' : pt}
-                            </option>
-                          ))}
-                        </select>
+                      {/* Powertrain (multi-select) */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            Powertrain
+                          </span>
+                          {powertrainFilters.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setPowertrainFilters([])}
+                              className="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                            >
+                              All ({powertrainFilters.length} selected)
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {POWERTRAIN_OPTIONS.map((pt) => {
+                            const selected = powertrainFilters.includes(pt);
+                            return (
+                              <button
+                                key={pt}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => togglePowertrain(pt)}
+                                className={`py-1.5 px-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer text-center whitespace-nowrap ${
+                                  selected
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                {pt}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      {/* Gearbox / Transmission */}
+                      {/* Gearbox / Transmission (multi-select) */}
                       <div className="space-y-2">
-                        <div className="text-[11px] font-semibold text-slate-700">
-                          Gearbox / Transmission
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            Gearbox / Transmission
+                          </span>
+                          {transmissionFilters.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setTransmissionFilters([])}
+                              className="text-[11px] font-medium text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                            >
+                              Clear ({transmissionFilters.length})
+                            </button>
+                          )}
                         </div>
                         <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200">
-                          {(
-                            [
-                              { id: 'All', label: 'All' },
-                              { id: 'auto-ev', label: 'Auto / EV' },
-                              { id: 'manual', label: 'Manual' },
-                            ] as { id: TransmissionFilter; label: string }[]
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setTransmissionFilter(opt.id)}
-                              className={`py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
-                                transmissionFilter === opt.id
-                                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setTransmissionFilters([])}
+                            className={`py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                              transmissionFilters.length === 0
+                                ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            All
+                          </button>
+                          <button
+                            type="button"
+                            title="Automatic gearboxes only (TC, CVT, DCT, AMT) — excludes EV & Hybrid"
+                            onClick={() =>
+                              setTransmissionFilters(
+                                matchesTransmissionSet(transmissionFilters, AUTO_TRANSMISSIONS)
+                                  ? []
+                                  : [...AUTO_TRANSMISSIONS]
+                              )
+                            }
+                            className={`py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                              matchesTransmissionSet(transmissionFilters, AUTO_TRANSMISSIONS)
+                                ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            Auto
+                          </button>
+                          <button
+                            type="button"
+                            title="Manual gearboxes (MT, iMT)"
+                            onClick={() =>
+                              setTransmissionFilters(
+                                matchesTransmissionSet(transmissionFilters, MANUAL_TRANSMISSIONS)
+                                  ? []
+                                  : [...MANUAL_TRANSMISSIONS]
+                              )
+                            }
+                            className={`py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer ${
+                              matchesTransmissionSet(transmissionFilters, MANUAL_TRANSMISSIONS)
+                                ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            Manual
+                          </button>
                         </div>
                         <div className="grid grid-cols-4 gap-1.5">
-                          {SPECIFIC_TRANSMISSIONS.map((tx) => (
-                            <button
-                              key={tx}
-                              type="button"
-                              onClick={() =>
-                                setTransmissionFilter(transmissionFilter === tx ? 'All' : tx)
-                              }
-                              className={`py-1.5 text-[11px] font-mono font-medium rounded-md border transition-colors cursor-pointer ${
-                                transmissionFilter === tx
-                                  ? 'bg-slate-900 text-white border-slate-900'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              {tx}
-                            </button>
-                          ))}
+                          {SPECIFIC_TRANSMISSIONS.map((tx) => {
+                            const selected = transmissionFilters.includes(tx);
+                            return (
+                              <button
+                                key={tx}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => toggleTransmission(tx)}
+                                className={`py-1.5 text-[11px] font-mono font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                                  selected
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                {transmissionDisplayLabel(tx)}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -1232,7 +1636,11 @@ export const DashboardView: React.FC = () => {
                         <span className="text-[11px] text-slate-500 font-mono tabular-nums">
                           {viewMode === 'variants'
                             ? `${filteredVariants.length} variants match`
-                            : `${filteredCars.length} models match`}
+                            : viewMode === 'cars'
+                              ? `${filteredCars.length} models match`
+                              : viewMode === 'core'
+                                ? `${coreProfileCount} core profiles match`
+                                : `${matrixVariants.length} trims match`}
                         </span>
                         <button
                           type="button"
@@ -1248,8 +1656,10 @@ export const DashboardView: React.FC = () => {
               </div>
             </div>
 
-            {/* Segment Bar & Active Filter Indicators */}
+            {/* Segment Bar & Active Filter Indicators (segment tabs live inside PriceBracketMatrix in matrix mode) */}
+            {(viewMode !== 'matrix' || popupFilterCount > 0 || hasActiveFilters) && (
             <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100 flex-wrap">
+              {viewMode !== 'matrix' && (
               <div className="flex items-center gap-1 flex-wrap">
                 {SEGMENTS.map((seg) => (
                   <button
@@ -1266,6 +1676,7 @@ export const DashboardView: React.FC = () => {
                   </button>
                 ))}
               </div>
+              )}
 
               {(popupFilterCount > 0 || hasActiveFilters) && (
                 <div className="flex items-center gap-2 flex-wrap text-[11px]">
@@ -1279,26 +1690,79 @@ export const DashboardView: React.FC = () => {
                       <X className="w-3 h-3" />
                     </button>
                   )}
-                  {powertrainFilter !== 'All' && (
+                  {powertrainFilters.map((pt) => (
                     <button
+                      key={pt}
                       type="button"
-                      onClick={() => setPowertrainFilter('All')}
+                      onClick={() => togglePowertrain(pt)}
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
                     >
-                      <span>{powertrainFilter}</span>
+                      <span>{pt}</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  ))}
+                  {excludeDryDct && (
+                    <button
+                      type="button"
+                      onClick={() => setExcludeDryDct(false)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 rounded border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                    >
+                      <span>Excl. dry DCT</span>
                       <X className="w-3 h-3" />
                     </button>
                   )}
-                  {transmissionFilter !== 'All' && (
+                  {exclude7Seaters && segmentFilter !== '7-Seater' && (
                     <button
                       type="button"
-                      onClick={() => setTransmissionFilter('All')}
+                      onClick={() => setExclude7Seaters(false)}
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
                     >
-                      <span>{transmissionFilterLabel(transmissionFilter)}</span>
+                      <span>Excl. 7-Seater</span>
                       <X className="w-3 h-3" />
                     </button>
                   )}
+                  {excludeLowReliability && (
+                    <button
+                      type="button"
+                      onClick={() => setExcludeLowReliability(false)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 rounded border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      <span>Min Rel. 7.0</span>
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  {transmissionFilters.length > 0 &&
+                    (matchesTransmissionSet(transmissionFilters, AUTO_TRANSMISSIONS) ? (
+                      <button
+                        type="button"
+                        onClick={() => setTransmissionFilters([])}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                      >
+                        <span>Auto</span>
+                        <X className="w-3 h-3" />
+                      </button>
+                    ) : matchesTransmissionSet(transmissionFilters, MANUAL_TRANSMISSIONS) ? (
+                      <button
+                        type="button"
+                        onClick={() => setTransmissionFilters([])}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                      >
+                        <span>Manual / iMT</span>
+                        <X className="w-3 h-3" />
+                      </button>
+                    ) : (
+                      transmissionFilters.map((tx) => (
+                        <button
+                          key={tx}
+                          type="button"
+                          onClick={() => toggleTransmission(tx)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                        >
+                          <span>{transmissionDisplayLabel(tx)}</span>
+                          <X className="w-3 h-3" />
+                        </button>
+                      ))
+                    ))}
                   {minTotalVal !== null && (
                     <button
                       type="button"
@@ -1361,11 +1825,45 @@ export const DashboardView: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
           </section>
 
-          {/* Main Ranking Table */}
+          {/* Main Ranking / Comparison Table */}
           <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            {viewMode === 'variants' ? (
+            {viewMode === 'core' ? (
+              filteredVariants.length === 0 ? (
+                <div className="p-12 text-center space-y-3">
+                  <p className="text-sm font-medium text-slate-700">
+                    No core profiles match your current filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <CoreScoresMatrix
+                  variants={filteredVariants}
+                  weights={weights}
+                  onNavigateCar={(carId) => navigate({ view: 'car', carId })}
+                  onNavigateVariant={(variantId) => navigate({ view: 'variant', variantId })}
+                />
+              )
+            ) : viewMode === 'matrix' ? (
+              <PriceBracketMatrix
+                variants={matrixVariants}
+                activeSegment={matrixSegment}
+                onSelectSegment={(seg) => {
+                  setMatrixSegment(seg);
+                  setSegmentFilter(seg);
+                }}
+                onNavigateCar={(carId) => navigate({ view: 'car', carId })}
+                onNavigateVariant={(variantId) => navigate({ view: 'variant', variantId })}
+              />
+            ) : viewMode === 'variants' ? (
               filteredVariants.length === 0 ? (
                 <div className="p-12 text-center space-y-3">
                   <p className="text-sm font-medium text-slate-700">

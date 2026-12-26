@@ -46,10 +46,9 @@ export const SHEET_MODEL_ORDER_BY_SEGMENT: Record<Segment, string[]> = {
   "Micro SUV": [
     "punch",
     "fronx",
-    "magnite",
     "exter"
   ],
-  "Mid-Compact SUV": [
+  "Compact/Midsize SUV": [
     "seltos",
     "sierra",
     "elevate",
@@ -1594,7 +1593,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTE NA MT",
@@ -1606,7 +1605,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTE Diesel MT",
@@ -1618,7 +1617,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK Turbo IMT",
@@ -1630,7 +1629,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK NA CVT",
@@ -1642,7 +1641,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK(O) Turbo IMT",
@@ -1654,7 +1653,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK Diesel MT",
@@ -1666,7 +1665,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK(O) NA CVT",
@@ -1678,7 +1677,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK(O) Diesel MT",
@@ -1690,7 +1689,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK(O) Turbo DCT",
@@ -1702,7 +1701,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK Diesel TC",
@@ -1714,7 +1713,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTK(O) Diesel TC",
@@ -1726,7 +1725,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTX A NA CVT",
@@ -1738,7 +1737,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTX A Turbo DCT",
@@ -1750,7 +1749,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "seltos",
     "modelLabel": "Seltos",
     "rawName": "HTX A Diesel TC",
@@ -1762,7 +1761,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Smart+ NA MT",
@@ -1774,7 +1773,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure NA MT",
@@ -1786,7 +1785,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure+ NA MT",
@@ -1798,7 +1797,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure NA DCT",
@@ -1810,7 +1809,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure NA Diesel MT",
@@ -1822,7 +1821,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure Diesel TC",
@@ -1834,7 +1833,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure+ Diesel MT",
@@ -1846,7 +1845,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure+L NA DCT",
@@ -1858,7 +1857,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Adventure NA DCT",
@@ -1870,7 +1869,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Adventure+ NA DCT",
@@ -1882,7 +1881,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Pure+ Diesel TC",
@@ -1894,7 +1893,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Adventure+ Turbo TC",
@@ -1906,7 +1905,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Adventure+ Diesel TC",
@@ -1918,7 +1917,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Accomplished Turbo TC",
@@ -1930,7 +1929,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Accomplished Diesel TC",
@@ -1942,7 +1941,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "sierra",
     "modelLabel": "Sierra",
     "rawName": "Accomplished+ Turbo TC",
@@ -1954,7 +1953,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "V MT",
@@ -1964,7 +1963,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "V CVT",
@@ -1988,7 +1987,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     }
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "VX MT",
@@ -1998,7 +1997,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "VX CVT",
@@ -2008,7 +2007,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "ZX MT",
@@ -2018,7 +2017,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "ZX CVT",
@@ -2028,7 +2027,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "elevate",
     "modelLabel": "Elevate",
     "rawName": "ZX+ CVT",
@@ -2038,7 +2037,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Evolution 1L MT",
@@ -2050,7 +2049,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Adventure Turbo MT",
@@ -2062,7 +2061,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Adventure Turbo DCT",
@@ -2074,7 +2073,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Evolution Hybrid",
@@ -2086,7 +2085,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Iconic Turbo MT",
@@ -2098,7 +2097,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Iconic Turbo DCT",
@@ -2110,7 +2109,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "duster",
     "modelLabel": "Duster",
     "rawName": "Emotion Hybrid",
@@ -2122,7 +2121,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "harrier",
     "modelLabel": "Harrier",
     "rawName": "Smart MT",
@@ -2133,7 +2132,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "harrier",
     "modelLabel": "Harrier",
     "rawName": "Pure X TC",
@@ -2144,7 +2143,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "harrier",
     "modelLabel": "Harrier",
     "rawName": "Adventure X+ TC",
@@ -2155,7 +2154,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "LXI NA MT",
@@ -2167,7 +2166,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "VXI CNG MT",
@@ -2179,7 +2178,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "VXI TC",
@@ -2191,7 +2190,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "ZXI(O) NA TC",
@@ -2203,7 +2202,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "VXI Hybrid eCVT",
@@ -2215,7 +2214,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "ZXI+(O) NA TC",
@@ -2227,7 +2226,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "ZXI+ Hybrid eCVT",
@@ -2239,7 +2238,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "victoris",
     "modelLabel": "Victoris",
     "rawName": "ZXI+(O) Hybrid eCVT",
@@ -2251,7 +2250,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "kushaq",
     "modelLabel": "Kushaq",
     "rawName": "Classic+ MT",
@@ -2262,7 +2261,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "kushaq",
     "modelLabel": "Kushaq",
     "rawName": "Classic+ TC",
@@ -2273,7 +2272,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "kushaq",
     "modelLabel": "Kushaq",
     "rawName": "Signature TC",
@@ -2284,7 +2283,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "E NA MT",
@@ -2296,7 +2295,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "E Diesel MT",
@@ -2308,7 +2307,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "S(O) NA MT",
@@ -2320,7 +2319,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "S(O) NA CVT",
@@ -2332,7 +2331,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "S(O) Diesel TC",
@@ -2344,7 +2343,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "King NA CVT",
@@ -2356,7 +2355,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "King Diesel MT",
@@ -2368,7 +2367,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "King Turbo DCT",
@@ -2380,7 +2379,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "creta",
     "modelLabel": "Creta",
     "rawName": "King Diesel TC",
@@ -2392,7 +2391,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "MX1 MT",
@@ -2403,7 +2402,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "MX3 TC",
@@ -2414,7 +2413,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "AX3L Diesel MT",
@@ -2425,7 +2424,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "AX5L Diesel TC",
@@ -2436,7 +2435,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "AX7L Diesel MT",
@@ -2447,7 +2446,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "thar-roxx",
     "modelLabel": "Thar Roxx",
     "rawName": "AX7L Diesel TC",
@@ -2458,7 +2457,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "bayon",
     "modelLabel": "Bayon",
     "rawName": "HX3 MT",
@@ -2466,7 +2465,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     "specs": []
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "bayon",
     "modelLabel": "Bayon",
     "rawName": "HX5 MT",
@@ -2474,7 +2473,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     "specs": []
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "bayon",
     "modelLabel": "Bayon",
     "rawName": "HX5 CVT",
@@ -2482,7 +2481,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     "specs": []
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "bayon",
     "modelLabel": "Bayon",
     "rawName": "HX8 CVT",
@@ -2490,7 +2489,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     "specs": []
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Sigma MT",
@@ -2502,7 +2501,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Delta MT",
@@ -2514,7 +2513,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Delta TC",
@@ -2526,7 +2525,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Zeta O MT",
@@ -2538,7 +2537,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Zeta O TC",
@@ -2550,7 +2549,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "grand-vitara",
     "modelLabel": "Grand Vitara",
     "rawName": "Alpha O TC",
@@ -2562,7 +2561,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Pure X MT",
@@ -2574,7 +2573,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Pure X DCT",
@@ -2586,7 +2585,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Creative X+ MT",
@@ -2598,7 +2597,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Creative X+ DCT",
@@ -2610,7 +2609,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Accomplished X DCT",
@@ -2622,7 +2621,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "curvv",
     "modelLabel": "Curvv",
     "rawName": "Accomplished+ X Turbo DCT",
@@ -2634,7 +2633,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "basalt-x",
     "modelLabel": "Basalt-X",
     "rawName": "Plus MT",
@@ -2645,7 +2644,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "basalt-x",
     "modelLabel": "Basalt-X",
     "rawName": "Max Turbo MT",
@@ -2656,7 +2655,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "basalt-x",
     "modelLabel": "Basalt-X",
     "rawName": "Plus Turbo TC",
@@ -2667,7 +2666,7 @@ export const SHEET_TRIM_ENTRIES: SheetTrimEntry[] = [
     ]
   },
   {
-    "segment": "Mid-Compact SUV",
+    "segment": "Compact/Midsize SUV",
     "carId": "basalt-x",
     "modelLabel": "Basalt-X",
     "rawName": "Max Turbo TC",
